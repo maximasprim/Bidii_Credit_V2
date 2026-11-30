@@ -20,6 +20,8 @@ import {
   TrendingUp,
   Target,
   SlidersHorizontal,
+  ListChecks,
+  GraduationCap,
 } from "lucide-react";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { useTheme } from "../../lib/useTheme";
@@ -42,6 +44,8 @@ const tabs = [
   { to: "/admin/loan-terms", label: "Loan Products", icon: BadgeDollarSign },
   { to: "/admin/branches", label: "Branches", icon: Building2 },
   { to: "/admin/loan-routing", label: "Loan Routing", icon: RouteIcon },
+  { to: "/admin/tasks", label: "Tasks", icon: ListChecks },
+  { to: "/admin/training", label: "Training & Orientation", icon: GraduationCap },
   { to: "/admin/my-performance", label: "My Performance", icon: Target },
   { to: "/admin/performance", label: "Staff Performance", icon: TrendingUp },
   { to: "/admin/performance-settings", label: "Performance Settings", icon: SlidersHorizontal },

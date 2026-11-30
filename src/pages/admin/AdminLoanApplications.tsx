@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Download, ExternalLink, Loader2, X } from "lucide-react";
+import { AlertCircle, Download, ExternalLink, Loader2, Phone, Search, X } from "lucide-react";
 import { adminDownloadFile, adminGet, adminPatch, adminPost } from "../../lib/adminApi";
 import { usePageMeta } from "../../lib/usePageMeta";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
@@ -37,7 +37,21 @@ function formatAgentRole(role: string): string {
   return role.replace(/_/g, " ");
 }
 
-const STATUSES = ["pending", "assigned", "contacted", "approved", "declined"];
+const STATUSES = ["pending", "assigned", "in_progress", "contacted", "approved", "declined", "withdrawn"];
+const statusLabel = (s: string) => {
+  const t = s.replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+// 0712 345 678 / 712345678 / +254712345678 -> +254712345678 so the phone's dialler always gets a valid number.
+function toTelHref(raw: string): string {
+  const d = raw.replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) return `tel:${d}`;
+  if (d.startsWith("254")) return `tel:+${d}`;
+  if (d.startsWith("0")) return `tel:+254${d.slice(1)}`;
+  if (d.length === 9) return `tel:+254${d}`;
+  return `tel:${d}`;
+}
 const PRODUCTS = [
   { value: "", label: "All products" },
   { value: "sme-loans", label: "SME Loans" },
@@ -63,6 +77,8 @@ export default function AdminLoanApplications() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
   const [productFilter, setProductFilter] = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState(""); // debounced copy that actually drives the request
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [assigningId, setAssigningId] = useState<string | null>(null);
@@ -79,7 +95,17 @@ export default function AdminLoanApplications() {
   const [columnsError, setColumnsError] = useState<string | null>(null);
   const [loadingColumns, setLoadingColumns] = useState(false);
 
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = searchInput.trim();
+      setSearch(next);
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
   const qs = new URLSearchParams({ page: String(page), page_size: "10" });
+  if (search) qs.set("q", search);
   if (statusFilter) qs.set("status", statusFilter);
   if (productFilter) qs.set("product_slug", productFilter);
   const requestKey = qs.toString();
@@ -172,6 +198,7 @@ export default function AdminLoanApplications() {
     const params = new URLSearchParams();
     if (statusFilter) params.set("status", statusFilter);
     if (productFilter) params.set("product_slug", productFilter);
+    if (search) params.set("q", search);
     return params;
   }
 
@@ -265,13 +292,24 @@ export default function AdminLoanApplications() {
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-72">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search name, phone, ID, email…"
+            aria-label="Search loan applications"
+            className="w-full rounded-xl border border-mist-200 bg-surface py-2 pl-9 pr-3 text-sm text-ink-700 focus:outline-none"
+          />
+        </div>
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
           className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
         >
           <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+          {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </select>
         <select
           value={productFilter}
@@ -314,7 +352,7 @@ export default function AdminLoanApplications() {
         {loading ? (
           <p className="p-6 text-sm text-ink-500">Loading…</p>
         ) : items.length === 0 ? (
-          <p className="p-6 text-sm text-ink-500">No loan applications match this filter.</p>
+          <p className="p-6 text-sm text-ink-500">{search ? `No applications match “${search}”.` : "No loan applications match this filter."}</p>
         ) : (
           <table className="w-full min-w-[960px] text-left text-sm">
             <thead className="text-xs text-ink-500">
@@ -333,7 +371,19 @@ export default function AdminLoanApplications() {
                 <tr key={l.id}>
                   <td className="px-4 py-3">
                     <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{l.full_name}</p>
-                    <p className="text-xs text-ink-500">{l.phone}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs text-ink-500">{l.phone}</p>
+                      {l.phone && (
+                        <a
+                          href={toTelHref(l.phone)}
+                          title={`Call ${l.full_name}`}
+                          aria-label={`Call ${l.full_name}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700 hover:bg-green-100"
+                        >
+                          <Phone size={11} /> Call
+                        </a>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <p className="text-xs text-ink-500">{l.county ? `${l.county} · ` : ""}{l.location || "-"}</p>
@@ -369,7 +419,7 @@ export default function AdminLoanApplications() {
                       onChange={(e) => updateStatus(l.id, e.target.value)}
                       className="rounded-lg border border-mist-200 bg-surface px-2 py-1.5 text-xs text-ink-700 focus:outline-none disabled:opacity-50"
                     >
-                      {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                      {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                     </select>
                   </td>
                   {canAssign && (
@@ -530,4 +580,3 @@ export default function AdminLoanApplications() {
     </div>
   );
 }
-

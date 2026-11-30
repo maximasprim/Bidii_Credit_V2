@@ -1,0 +1,636 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { AlertCircle, Loader2, Phone, Plus, Search, Trash2, X } from "lucide-react";
+import { adminDelete, adminGet, adminPatch, adminPost, getCurrentAdminRole } from "../../lib/adminApi";
+import Pagination, { type PageMeta } from "../../components/admin/Pagination";
+import StatusBadge from "../../components/admin/StatusBadge";
+
+type Task = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  priority: string;
+  area: string;
+  progress: number;
+  due_date: string | null;
+  is_overdue: boolean;
+  related_path: string | null;
+  auto?: boolean;
+  assigned_to_id: string | null;
+  assigned_to_name: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  can_edit: boolean;
+  can_delete: boolean;
+  can_reassign: boolean;
+};
+type TaskUpdateRow = {
+  id: string;
+  author_name: string | null;
+  note: string | null;
+  old_status: string | null;
+  new_status: string | null;
+  progress: number | null;
+  created_at: string;
+};
+type TaskDetail = Task & { updates: TaskUpdateRow[] };
+type Summary = {
+  tasks: { by_status: Record<string, number>; total: number; open: number; overdue: number; due_soon: number; average_open_progress: number; percent_done: number };
+  platform: Record<string, { by_status: Record<string, number>; total: number; open: number; percent_closed: number }>;
+};
+type Person = { user_id: string; username: string; role: string; open_tasks: number; in_progress: number; blocked: number; done: number; overdue: number; average_progress: number; open_loan_applications: number };
+type Workload = { people: Person[]; unassigned_open_tasks: number };
+type Assignment = { id: string; full_name: string; phone: string; product_name: string; tier_label: string; amount: number; status: string; created_at: string; link_path: string };
+type UserLite = { id: string; username: string; role: string; is_active: boolean };
+
+const STATUSES = ["todo", "in_progress", "blocked", "done", "cancelled"];
+const PRIORITIES = ["low", "medium", "high", "urgent"];
+const AREAS = ["general", "loans", "careers", "recruitment", "performance", "content", "operations"];
+const label = (s: string) => {
+  const t = s.replace(/_/g, " ");
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const PRIORITY_COLOR: Record<string, string> = { low: "#6B7280", medium: "#2563EB", high: "#D97706", urgent: "#DC2626" };
+const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "—");
+
+function telHref(raw: string): string {
+  const d = raw.replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) return `tel:${d}`;
+  if (d.startsWith("254")) return `tel:+${d}`;
+  if (d.startsWith("0")) return `tel:+254${d.slice(1)}`;
+  return `tel:${d}`;
+}
+
+function ProgressBar({ value }: { value: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="h-2 w-24 overflow-hidden rounded-full bg-mist-200">
+        <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: value >= 100 ? "#16A34A" : "var(--color-ember-500, #F97316)" }} />
+      </div>
+      <span className="tabular text-xs text-ink-500">{value}%</span>
+    </div>
+  );
+}
+
+type Tab = "mine" | "assignments" | "created" | "all" | "workload";
+
+export default function AdminTasks() {
+  const isAdmin = getCurrentAdminRole() === "admin";
+  const [tab, setTab] = useState<Tab>("mine");
+  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState("open");
+  const [priorityFilter, setPriorityFilter] = useState("");
+  const [areaFilter, setAreaFilter] = useState("");
+  const [assigneeFilter, setAssigneeFilter] = useState("");
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+
+  const [items, setItems] = useState<Task[]>([]);
+  const [meta, setMeta] = useState<PageMeta | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [workload, setWorkload] = useState<Workload | null>(null);
+  const [assignments, setAssignments] = useState<{ total: number; items: Assignment[] } | null>(null);
+  const [users, setUsers] = useState<UserLite[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchInput.trim());
+      setPage(1);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    adminGet<{ items: UserLite[] }>("/api/admin/users")
+      .then((r) => setUsers(r.items.filter((u) => u.is_active)))
+      .catch(() => {});
+  }, [isAdmin]);
+
+  const summaryScope = tab === "all" || tab === "workload" ? "all" : tab === "created" ? "created" : "mine";
+  useEffect(() => {
+    let live = true;
+    adminGet<Summary>(`/api/admin/tasks/summary?scope=${summaryScope}`)
+      .then((r) => live && setSummary(r))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [summaryScope, reloadTick]);
+
+  useEffect(() => {
+    let live = true;
+    setLoading(true);
+    setError(null);
+    let req: Promise<unknown>;
+    if (tab === "workload") {
+      req = adminGet<Workload>("/api/admin/tasks/workload").then((r) => live && setWorkload(r));
+    } else if (tab === "assignments") {
+      req = adminGet<{ total: number; items: Assignment[] }>("/api/admin/tasks/assignments").then((r) => live && setAssignments(r));
+    } else {
+      const qs = new URLSearchParams({ scope: tab, page: String(page), page_size: "15" });
+      if (statusFilter) qs.set("status", statusFilter);
+      if (priorityFilter) qs.set("priority", priorityFilter);
+      if (areaFilter) qs.set("area", areaFilter);
+      if (assigneeFilter && tab === "all") qs.set("assignee", assigneeFilter);
+      if (overdueOnly) qs.set("overdue", "true");
+      if (search) qs.set("q", search);
+      req = adminGet<{ items: Task[]; meta: PageMeta }>(`/api/admin/tasks?${qs}`).then((r) => {
+        if (!live) return;
+        setItems(r.items);
+        setMeta(r.meta);
+      });
+    }
+    req
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load tasks."))
+      .finally(() => live && setLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [tab, page, statusFilter, priorityFilter, areaFilter, assigneeFilter, overdueOnly, search, reloadTick]);
+
+  const tabs: { key: Tab; label: string; adminOnly?: boolean }[] = [
+    { key: "mine", label: "My tasks" },
+    { key: "assignments", label: "My loan assignments" },
+    { key: "created", label: "Created by me" },
+    { key: "all", label: "All tasks", adminOnly: true },
+    { key: "workload", label: "Team workload", adminOnly: true },
+  ];
+  const showFilters = tab !== "workload" && tab !== "assignments";
+  const sel = "rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
+
+  return (
+    <div>
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        {tabs
+          .filter((t) => !t.adminOnly || isAdmin)
+          .map((t) => (
+            <button
+              key={t.key}
+              onClick={() => {
+                setTab(t.key);
+                setPage(1);
+              }}
+              className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t.key ? "text-white" : "border border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`}
+              style={tab === t.key ? { backgroundColor: "var(--color-navy-950)" } : undefined}
+            >
+              {t.label}
+            </button>
+          ))}
+        <button
+          onClick={() => setShowCreate(true)}
+          className="ml-auto flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-white"
+          style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}
+        >
+          <Plus size={14} /> New task
+        </button>
+      </div>
+
+      {summary && (
+        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { k: "Open tasks", v: summary.tasks.open },
+            { k: "Overdue", v: summary.tasks.overdue, warn: summary.tasks.overdue > 0 },
+            { k: "Due in 3 days", v: summary.tasks.due_soon },
+            { k: "Completed", v: `${summary.tasks.percent_done}%` },
+          ].map((c) => (
+            <div key={c.k} className="rounded-2xl border border-mist-200 bg-surface p-4">
+              <p className="text-xs text-ink-500">{c.k}</p>
+              <p className="tabular mt-1 text-2xl font-bold" style={{ color: c.warn ? "#DC2626" : "var(--color-ink-900)" }}>
+                {c.v}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {summary && Object.keys(summary.platform).length > 0 && (
+        <div className="mb-5 grid gap-3 md:grid-cols-2">
+          {Object.entries(summary.platform).map(([name, p]) => (
+            <div key={name} className="rounded-2xl border border-mist-200 bg-surface p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-sm font-semibold" style={{ color: "var(--color-ink-900)" }}>
+                  {label(name)} on the platform
+                </p>
+                <span className="text-xs text-ink-500">
+                  {p.open} open of {p.total}
+                </span>
+              </div>
+              <ProgressBar value={p.percent_closed} />
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {Object.entries(p.by_status).map(([s, n]) => (
+                  <StatusBadge key={s} status={s} label={`${label(s)}: ${n}`} />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showFilters && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-64">
+            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search tasks…"
+              className="w-full rounded-xl border border-mist-200 bg-surface py-2 pl-9 pr-3 text-sm text-ink-700 focus:outline-none"
+            />
+          </div>
+          <select className={sel} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+            <option value="open">Open</option>
+            <option value="">All statuses</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+          </select>
+          <select className={sel} value={priorityFilter} onChange={(e) => { setPriorityFilter(e.target.value); setPage(1); }}>
+            <option value="">All priorities</option>
+            {PRIORITIES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+          </select>
+          <select className={sel} value={areaFilter} onChange={(e) => { setAreaFilter(e.target.value); setPage(1); }}>
+            <option value="">All areas</option>
+            {AREAS.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+          </select>
+          {tab === "all" && (
+            <select className={`${sel} max-w-[12rem]`} value={assigneeFilter} onChange={(e) => { setAssigneeFilter(e.target.value); setPage(1); }}>
+              <option value="">Everyone</option>
+              {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+            </select>
+          )}
+          <label className="flex items-center gap-1.5 text-sm text-ink-700">
+            <input type="checkbox" checked={overdueOnly} onChange={(e) => { setOverdueOnly(e.target.checked); setPage(1); }} />
+            Overdue only
+          </label>
+        </div>
+      )}
+
+      {error && (
+        <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          <AlertCircle size={16} /> {error}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-2xl border border-mist-200 bg-surface">
+        {loading ? (
+          <p className="p-6 text-sm text-ink-500">Loading…</p>
+        ) : tab === "workload" ? (
+          workload && (
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="text-xs text-ink-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Person</th>
+                  <th className="px-4 py-3 font-medium">Open</th>
+                  <th className="px-4 py-3 font-medium">In progress</th>
+                  <th className="px-4 py-3 font-medium">Blocked</th>
+                  <th className="px-4 py-3 font-medium">Overdue</th>
+                  <th className="px-4 py-3 font-medium">Done</th>
+                  <th className="px-4 py-3 font-medium">Avg progress</th>
+                  <th className="px-4 py-3 font-medium">Open loans</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-mist-200">
+                {workload.people.map((p) => (
+                  <tr
+                    key={p.user_id}
+                    className="cursor-pointer hover:bg-mist-50"
+                    onClick={() => {
+                      setAssigneeFilter(p.user_id);
+                      setStatusFilter("open");
+                      setTab("all");
+                      setPage(1);
+                    }}
+                    title="Show this person's open tasks"
+                  >
+                    <td className="px-4 py-3">
+                      <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{p.username}</p>
+                      <p className="text-xs text-ink-500">{label(p.role)}</p>
+                    </td>
+                    <td className="tabular px-4 py-3">{p.open_tasks}</td>
+                    <td className="tabular px-4 py-3">{p.in_progress}</td>
+                    <td className="tabular px-4 py-3">{p.blocked}</td>
+                    <td className="tabular px-4 py-3" style={{ color: p.overdue ? "#DC2626" : undefined }}>{p.overdue}</td>
+                    <td className="tabular px-4 py-3">{p.done}</td>
+                    <td className="px-4 py-3"><ProgressBar value={p.average_progress} /></td>
+                    <td className="tabular px-4 py-3">{p.open_loan_applications}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td className="px-4 py-3 text-ink-500" colSpan={8}>
+                    Unassigned open tasks: <b>{workload.unassigned_open_tasks}</b>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          )
+        ) : tab === "assignments" ? (
+          !assignments || assignments.items.length === 0 ? (
+            <p className="p-6 text-sm text-ink-500">No open loan applications are assigned to you.</p>
+          ) : (
+            <table className="w-full min-w-[720px] text-left text-sm">
+              <thead className="text-xs text-ink-500">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Applicant</th>
+                  <th className="px-4 py-3 font-medium">Product</th>
+                  <th className="px-4 py-3 font-medium">Amount</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Date</th>
+                  <th className="px-4 py-3 font-medium" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-mist-200">
+                {assignments.items.map((a) => (
+                  <tr key={a.id}>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{a.full_name}</p>
+                      <a href={telHref(a.phone)} className="inline-flex items-center gap-1 text-xs text-green-700 hover:underline">
+                        <Phone size={11} /> {a.phone}
+                      </a>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-ink-500">{a.product_name}<br />{a.tier_label}</td>
+                    <td className="tabular px-4 py-3">KSh {Number(a.amount).toLocaleString()}</td>
+                    <td className="px-4 py-3"><StatusBadge status={a.status} label={label(a.status)} /></td>
+                    <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(a.created_at)}</td>
+                    <td className="px-4 py-3"><Link to={a.link_path} className="text-xs font-semibold text-ember-600 hover:underline">Open</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )
+        ) : items.length === 0 ? (
+          <p className="p-6 text-sm text-ink-500">{search ? `No tasks match “${search}”.` : "No tasks here yet."}</p>
+        ) : (
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead className="text-xs text-ink-500">
+              <tr>
+                <th className="px-4 py-3 font-medium">Task</th>
+                <th className="px-4 py-3 font-medium">Assignee</th>
+                <th className="px-4 py-3 font-medium">Priority</th>
+                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">Progress</th>
+                <th className="px-4 py-3 font-medium">Due</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-mist-200">
+              {items.map((t) => (
+                <tr key={t.id} className="cursor-pointer hover:bg-mist-50" onClick={() => setOpenId(t.id)}>
+                  <td className="px-4 py-3">
+                    <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{t.title}</p>
+                    <p className="text-xs text-ink-500">
+                      {label(t.area)}
+                      {t.auto && <span className="ml-2 rounded-full bg-mist-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-500">Auto</span>}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-ink-700">{t.assigned_to_name ?? <span className="text-ink-500">Unassigned</span>}</td>
+                  <td className="px-4 py-3">
+                    <span className="text-xs font-semibold" style={{ color: PRIORITY_COLOR[t.priority] }}>{label(t.priority)}</span>
+                  </td>
+                  <td className="px-4 py-3"><StatusBadge status={t.status} label={label(t.status)} /></td>
+                  <td className="px-4 py-3"><ProgressBar value={t.progress} /></td>
+                  <td className="px-4 py-3 whitespace-nowrap" style={{ color: t.is_overdue ? "#DC2626" : undefined }}>
+                    {fmtDate(t.due_date)}{t.is_overdue ? " · overdue" : ""}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      {showFilters && meta && <Pagination meta={meta} onPageChange={setPage} />}
+
+      {showCreate && (
+        <CreateModal
+          isAdmin={isAdmin}
+          users={users}
+          onClose={() => setShowCreate(false)}
+          onCreated={() => {
+            setShowCreate(false);
+            reload();
+          }}
+        />
+      )}
+      {openId && (
+        <DetailDrawer
+          id={openId}
+          users={users}
+          onClose={() => setOpenId(null)}
+          onChanged={reload}
+        />
+      )}
+    </div>
+  );
+}
+
+function CreateModal({ isAdmin, users, onClose, onCreated }: { isAdmin: boolean; users: UserLite[]; onClose: () => void; onCreated: () => void }) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [assignee, setAssignee] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [area, setArea] = useState("general");
+  const [due, setDue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const field = "w-full rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setErr(null);
+    try {
+      await adminPost("/api/admin/tasks", {
+        title,
+        description: description || null,
+        assigned_to_id: isAdmin ? assignee || null : null,
+        priority,
+        area,
+        due_date: due || null,
+      });
+      onCreated();
+    } catch (e2) {
+      setErr(e2 instanceof Error ? e2.message : "Couldn't create the task.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg space-y-3 rounded-2xl bg-surface p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold" style={{ color: "var(--color-ink-900)" }}>New task</h2>
+          <button type="button" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        <input className={field} placeholder="What needs to be done?" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} autoFocus />
+        <textarea className={field} placeholder="Details (optional)" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
+        <div className="grid grid-cols-2 gap-3">
+          <select className={field} value={priority} onChange={(e) => setPriority(e.target.value)}>
+            {PRIORITIES.map((s) => <option key={s} value={s}>{label(s)} priority</option>)}
+          </select>
+          <select className={field} value={area} onChange={(e) => setArea(e.target.value)}>
+            {AREAS.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+          </select>
+          <input className={field} type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
+          {isAdmin ? (
+            <select className={field} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+              <option value="">Unassigned</option>
+              {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+            </select>
+          ) : (
+            <p className="self-center text-xs text-ink-500">Assigned to you</p>
+          )}
+        </div>
+        {err && <p className="text-sm text-red-600">{err}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded-xl border border-mist-200 px-4 py-2 text-sm text-ink-700">Cancel</button>
+          <button disabled={saving || !title.trim()} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}>
+            {saving && <Loader2 size={14} className="animate-spin" />} Create
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: UserLite[]; onClose: () => void; onChanged: () => void }) {
+  const [task, setTask] = useState<TaskDetail | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    adminGet<TaskDetail>(`/api/admin/tasks/${id}`)
+      .then((t) => {
+        if (!live) return;
+        setTask(t);
+        setProgress(t.progress);
+      })
+      .catch((e) => live && setErr(e instanceof Error ? e.message : "Couldn't load the task."));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+
+  async function patch(body: Record<string, unknown>) {
+    setBusy(true);
+    setErr(null);
+    try {
+      const t = await adminPatch<TaskDetail>(`/api/admin/tasks/${id}`, body);
+      setTask(t);
+      setProgress(t.progress);
+      setNote("");
+      onChanged();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't save.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm("Delete this task? This can't be undone.")) return;
+    setBusy(true);
+    try {
+      await adminDelete(`/api/admin/tasks/${id}`);
+      onChanged();
+      onClose();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't delete.");
+      setBusy(false);
+    }
+  }
+
+  const field = "rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="h-full w-full max-w-md overflow-y-auto bg-surface p-5">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="text-base font-bold" style={{ color: "var(--color-ink-900)" }}>{task?.title ?? "Task"}</h2>
+          <button onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        {!task && !err && <p className="text-sm text-ink-500">Loading…</p>}
+        {err && <p className="mb-3 text-sm text-red-600">{err}</p>}
+        {task && (
+          <div className="space-y-4">
+            {task.description && <p className="whitespace-pre-wrap text-sm text-ink-700">{task.description}</p>}
+            <dl className="grid grid-cols-2 gap-2 text-xs text-ink-500">
+              <div><dt>Assignee</dt><dd className="text-sm text-ink-700">{task.assigned_to_name ?? "Unassigned"}</dd></div>
+              <div><dt>Created by</dt><dd className="text-sm text-ink-700">{task.created_by_name ?? "—"}</dd></div>
+              <div><dt>Priority</dt><dd className="text-sm font-semibold" style={{ color: PRIORITY_COLOR[task.priority] }}>{label(task.priority)}</dd></div>
+              <div><dt>Due</dt><dd className="text-sm" style={{ color: task.is_overdue ? "#DC2626" : undefined }}>{fmtDate(task.due_date)}</dd></div>
+            </dl>
+            {task.auto && <p className="text-xs text-ink-500">Created automatically — it closes by itself when the work is done.</p>}
+            {task.related_path && (
+              <Link to={task.related_path} className="text-sm font-semibold text-ember-600 hover:underline">Open related page →</Link>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs text-ink-500">Status</label>
+              <select className={`${field} w-full`} value={task.status} disabled={busy} onChange={(e) => patch({ status: e.target.value })}>
+                {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
+              </select>
+            </div>
+
+            {task.can_reassign && (
+              <div>
+                <label className="mb-1 block text-xs text-ink-500">Reassign to</label>
+                <select className={`${field} w-full`} value={task.assigned_to_id ?? ""} disabled={busy} onChange={(e) => patch({ assigned_to_id: e.target.value || null })}>
+                  <option value="">Unassigned</option>
+                  {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs text-ink-500">Progress: {progress}%</label>
+              <input type="range" min={0} max={100} step={5} value={progress} disabled={busy} onChange={(e) => setProgress(Number(e.target.value))} onMouseUp={() => progress !== task.progress && patch({ progress })} onTouchEnd={() => progress !== task.progress && patch({ progress })} onKeyUp={() => progress !== task.progress && patch({ progress })} className="w-full" />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-ink-500">Add an update</label>
+              <textarea className={`${field} w-full`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What's the latest?" maxLength={2000} />
+              <button disabled={busy || !note.trim()} onClick={() => patch({ note })} className="mt-2 rounded-xl px-3.5 py-1.5 text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--color-navy-950)" }}>
+                Post update
+              </button>
+            </div>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold text-ink-500">Activity</p>
+              {task.updates.length === 0 ? (
+                <p className="text-sm text-ink-500">No activity yet.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {task.updates.map((u) => (
+                    <li key={u.id} className="rounded-xl border border-mist-200 p-3 text-sm">
+                      <p className="text-xs text-ink-500">{u.author_name ?? "Someone"} · {new Date(u.created_at).toLocaleString("en-KE")}</p>
+                      {u.new_status && <p className="text-ink-700">Status → {label(u.new_status)}</p>}
+                      {u.progress !== null && <p className="text-ink-700">Progress → {u.progress}%</p>}
+                      {u.note && <p className="whitespace-pre-wrap text-ink-700">{u.note}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {task.can_delete && (
+              <button onClick={remove} disabled={busy} className="flex items-center gap-1.5 text-sm text-red-600 hover:underline disabled:opacity-50">
+                <Trash2 size={14} /> Delete task
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

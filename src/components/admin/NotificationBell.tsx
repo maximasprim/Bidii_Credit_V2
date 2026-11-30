@@ -68,7 +68,9 @@ export default function NotificationBell() {
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    // relative only from sm up: on phones the panel is pinned to the screen (below) instead of the bell,
+    // because the bell sits mid-header and a bell-anchored panel runs off the left edge.
+    <div ref={containerRef} className="sm:relative">
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Notifications"
@@ -83,7 +85,7 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-80 rounded-2xl border border-mist-200 bg-surface shadow-xl">
+        <div className="fixed inset-x-3 top-14 z-50 rounded-2xl border border-mist-200 bg-surface shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80">
           <div className="flex items-center justify-between border-b border-mist-200 px-4 py-3">
             <p className="text-sm font-semibold text-ink-900">Notifications</p>
             {unreadCount > 0 && (
@@ -92,7 +94,7 @@ export default function NotificationBell() {
               </button>
             )}
           </div>
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-[60vh] overflow-y-auto sm:max-h-96">
             {items.length === 0 ? (
               <p className="p-4 text-sm text-ink-400">No notifications yet.</p>
             ) : (

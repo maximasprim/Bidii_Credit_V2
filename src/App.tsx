@@ -47,6 +47,8 @@ const AdminBranches = lazy(() => import("./pages/admin/AdminBranches"));
 const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminRolePermissions = lazy(() => import("./pages/admin/AdminRolePermissions"));
 const AdminLoanRouting = lazy(() => import("./pages/admin/AdminLoanRouting"));
+const AdminTasks = lazy(() => import("./pages/admin/AdminTasks"));
+const AdminTraining = lazy(() => import("./pages/admin/AdminTraining"));
 
 // Staff Performance module
 const AdminMyPerformance = lazy(() => import("./pages/admin/AdminMyPerformance"));
@@ -147,6 +149,8 @@ function AdminApp() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="role-permissions" element={<AdminRolePermissions />} />
             <Route path="loan-routing" element={<AdminLoanRouting />} />
+            <Route path="tasks" element={<AdminTasks />} />
+            <Route path="training" element={<AdminTraining />} />
             <Route path="my-performance" element={<AdminMyPerformance />} />
             <Route path="performance" element={<AdminPerformance />} />
             <Route path="performance/org" element={<AdminPerformanceOrg />} />

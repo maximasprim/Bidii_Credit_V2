@@ -98,12 +98,16 @@ export const DEFAULT_MENU_ACCESS: Record<Exclude<AdminRole, "admin">, string[]> 
  * the backend (the true, live answer) if available, else the local
  * fallback default for that role.
  */
+const TASKS_PATH = "/admin/tasks";
+const TRAINING_PATH = "/admin/training";
+
 export function resolveAllowedMenus(role: string | null, fetchedAllowedMenus: string[] | null): string[] {
   if (!role) return [];
   // "admin" always gets everything the backend lists too, so menus of optional modules (e.g. Staff Performance) appear when they are enabled.
-  if (role === "admin") return Array.from(new Set([...ALL_MENU_PATHS, ...(fetchedAllowedMenus ?? [])]));
-  if (fetchedAllowedMenus) return fetchedAllowedMenus;
-  return DEFAULT_MENU_ACCESS[role as Exclude<AdminRole, "admin">] ?? [];
+  if (role === "admin") return Array.from(new Set([...ALL_MENU_PATHS, ...(fetchedAllowedMenus ?? []), TASKS_PATH, TRAINING_PATH]));
+  const base = fetchedAllowedMenus ?? DEFAULT_MENU_ACCESS[role as Exclude<AdminRole, "admin">] ?? [];
+  // Tasks and Training are for every signed-in staff member (training materials are filtered per role by the server).
+  return [...base, ...[TASKS_PATH, TRAINING_PATH].filter((p) => !base.includes(p))];
 }
 
 /**
