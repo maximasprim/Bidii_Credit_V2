@@ -42,7 +42,7 @@ function toDraft(a: Appraisal): Draft {
 function RatingSelect({ label, value, onChange, disabled }: { label: string; value: number | null; onChange: (v: number | null) => void; disabled: boolean }) {
   return (
     <select aria-label={label} className={input} disabled={disabled} value={value ?? ""} onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}>
-      <option value="">—</option>
+      <option value="">-</option>
       {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} - {RATING[5 - n]}</option>)}
     </select>
   );

@@ -3,22 +3,22 @@
  *
  * WHICH ROLE CAN SEE WHICH MENU IS NOW ADMIN-CONFIGURABLE FROM THE
  * DASHBOARD (Roles & Permissions page, admin-only), not fixed in this
- * file — an admin edits it via GET/PUT /api/admin/role-permissions (see
+ * file - an admin edits it via GET/PUT /api/admin/role-permissions (see
  * AdminRolePermissions.tsx), and AdminAuthContext fetches the current
  * admin's own effective menus (GET /api/admin/role-permissions/mine)
  * right after login and keeps them in context for AdminLayout to read.
  *
  * DEFAULT_MENU_ACCESS below is only the FALLBACK: what's used before
  * that fetch resolves, or if it ever fails (offline, backend briefly
- * down) — so the sidebar always has something sensible to show rather
+ * down) - so the sidebar always has something sensible to show rather
  * than flashing empty or blocking the whole dashboard on one network
  * request. It mirrors the backend's own DEFAULT_MENU_ACCESS in
  * app/services/role_permissions.py; keep them in sync if you add a
  * page, though a mismatch is only ever a brief fallback-vs-live
- * inconsistency, never a security gap — the backend is what actually
+ * inconsistency, never a security gap - the backend is what actually
  * decides.
  *
- * "admin" always has every menu, unconditionally, on both sides — never
+ * "admin" always has every menu, unconditionally, on both sides - never
  * fetched, never stored, never editable via the settings page.
  */
 
@@ -73,23 +73,25 @@ export const MENU_REGISTRY: { path: string; label: string }[] = [
   { path: "/admin/loan-routing", label: "Loan Routing" },
   { path: "/admin/users", label: "Admin Users" },
   { path: "/admin/role-permissions", label: "Roles & Permissions" },
+  { path: "/admin/tasks", label: "Tasks" },
+  { path: "/admin/training", label: "Training & Orientation" },
 ];
 
 const ALL_MENU_PATHS = MENU_REGISTRY.map((m) => m.path);
 
-/** Fallback only — see file header. Kept in sync with the backend's
+/** Fallback only - see file header. Kept in sync with the backend's
  *  DEFAULT_MENU_ACCESS in app/services/role_permissions.py. */
 export const DEFAULT_MENU_ACCESS: Record<Exclude<AdminRole, "admin">, string[]> = {
-  loan_officer: ["/admin", "/admin/loan-applications"],
-  hr: ["/admin", "/admin/career-applications", "/admin/ats", "/admin/jobs", "/admin/notifications"],
-  marketing_manager: ["/admin", "/admin/contacts", "/admin/news", "/admin/jobs"],
-  branch_office_admin: ["/admin", "/admin/loan-applications"],
-  check_off_agent: ["/admin/loan-applications"],
-  logbook_agent: ["/admin/loan-applications"],
-  rental_loan_agent: ["/admin/loan-applications"],
-  sme_loan_agent: ["/admin/loan-applications"],
-  mobile_loan_agent: ["/admin/loan-applications"],
-  staff: [], // only meaningful when the Staff Performance module is on; menus then come from the backend
+  loan_officer: ["/admin", "/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  hr: ["/admin", "/admin/career-applications", "/admin/ats", "/admin/jobs", "/admin/notifications", "/admin/tasks", "/admin/training"],
+  marketing_manager: ["/admin", "/admin/contacts", "/admin/news", "/admin/jobs", "/admin/tasks", "/admin/training"],
+  branch_office_admin: ["/admin", "/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  check_off_agent: ["/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  logbook_agent: ["/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  rental_loan_agent: ["/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  sme_loan_agent: ["/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  mobile_loan_agent: ["/admin/loan-applications", "/admin/tasks", "/admin/training"],
+  staff: ["/admin/tasks", "/admin/training"], // only meaningful when the Staff Performance module is on; menus then come from the backend
 };
 
 /**
@@ -98,22 +100,18 @@ export const DEFAULT_MENU_ACCESS: Record<Exclude<AdminRole, "admin">, string[]> 
  * the backend (the true, live answer) if available, else the local
  * fallback default for that role.
  */
-const TASKS_PATH = "/admin/tasks";
-const TRAINING_PATH = "/admin/training";
-
 export function resolveAllowedMenus(role: string | null, fetchedAllowedMenus: string[] | null): string[] {
   if (!role) return [];
   // "admin" always gets everything the backend lists too, so menus of optional modules (e.g. Staff Performance) appear when they are enabled.
-  if (role === "admin") return Array.from(new Set([...ALL_MENU_PATHS, ...(fetchedAllowedMenus ?? []), TASKS_PATH, TRAINING_PATH]));
-  const base = fetchedAllowedMenus ?? DEFAULT_MENU_ACCESS[role as Exclude<AdminRole, "admin">] ?? [];
-  // Tasks and Training are for every signed-in staff member (training materials are filtered per role by the server).
-  return [...base, ...[TASKS_PATH, TRAINING_PATH].filter((p) => !base.includes(p))];
+  if (role === "admin") return Array.from(new Set([...ALL_MENU_PATHS, ...(fetchedAllowedMenus ?? [])]));
+  if (fetchedAllowedMenus) return fetchedAllowedMenus;
+  return DEFAULT_MENU_ACCESS[role as Exclude<AdminRole, "admin">] ?? [];
 }
 
 /**
  * True if `pathname` is in `allowedMenus`, falling back from an exact
  * match to the longest entry this route lives under (e.g.
- * "/admin/ats/candidates/abc-123" falls under "/admin/ats" — so a
+ * "/admin/ats/candidates/abc-123" falls under "/admin/ats" - so a
  * per-record sub-page shares its parent menu's access without needing
  * its own entry anywhere).
  */

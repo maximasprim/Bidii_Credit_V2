@@ -88,8 +88,8 @@ function Row({
     <Fragment>
       <tr className="border-t border-mist-200 text-ink-700">
         <td className="py-2 pr-3 font-medium">{row.full_name}</td>
-        <td className="py-2 pr-3">{row.unit_name ?? "—"}</td>
-        <td className="py-2 pr-3">{row.level_label ?? "—"}</td>
+        <td className="py-2 pr-3">{row.unit_name ?? "-"}</td>
+        <td className="py-2 pr-3">{row.level_label ?? "-"}</td>
         <td className="py-2 pr-3 tabular-nums">{row.has_kpi ? fmt(row.value, kpi.unit) : "n/a for this role"}</td>
         <td className="py-2 pr-3 text-xs text-ink-500">{row.value !== null ? `from ${row.effective_from} (${row.source})` : ""}</td>
         <td className="py-2">
@@ -126,7 +126,7 @@ function Row({
                   {history.length === 0 && <tr><td colSpan={4} className="py-1 text-ink-500">No targets recorded yet.</td></tr>}
                   {history.map((h) => (
                     <tr key={h.id} className="border-t border-mist-200 text-ink-700">
-                      <td className="py-1 pr-3">{h.effective_from}</td><td className="py-1 pr-3 tabular-nums">{fmt(h.value, kpi.unit)}</td><td className="py-1 pr-3">{h.reason}</td><td className="py-1">{h.set_by_username ?? "—"} ({h.source})</td>
+                      <td className="py-1 pr-3">{h.effective_from}</td><td className="py-1 pr-3 tabular-nums">{fmt(h.value, kpi.unit)}</td><td className="py-1 pr-3">{h.reason}</td><td className="py-1">{h.set_by_username ?? "-"} ({h.source})</td>
                     </tr>
                   ))}
                 </tbody>
@@ -482,7 +482,7 @@ function Bulk({ roleId, unitId, levelId, kpi, month, onDone }: { roleId: string;
               <tbody>
                 {plan.result.items.slice(0, 200).map((i, idx) => (
                   <tr key={`${i.profile_id}-${i.kpi_key}-${idx}`} className="border-t border-mist-200 text-ink-700">
-                    <td className="py-1 pr-3">{i.full_name}</td><td className="py-1 pr-3">{i.kpi_key ?? "—"}</td><td className="py-1 pr-3 tabular-nums">{i.current ?? "—"}</td><td className="py-1 pr-3 tabular-nums">{i.new ?? "—"}</td>
+                    <td className="py-1 pr-3">{i.full_name}</td><td className="py-1 pr-3">{i.kpi_key ?? "-"}</td><td className="py-1 pr-3 tabular-nums">{i.current ?? "-"}</td><td className="py-1 pr-3 tabular-nums">{i.new ?? "-"}</td>
                     <td className="py-1">{i.action}{i.note ? ` - ${i.note}` : ""}</td>
                   </tr>
                 ))}

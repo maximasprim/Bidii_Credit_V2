@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Download, ExternalLink, Loader2, Phone, Search, X } from "lucide-react";
+import { AlertCircle, Download, ExternalLink, Loader2, MessageSquare, Phone, Search, X } from "lucide-react";
 import { adminDownloadFile, adminGet, adminPatch, adminPost } from "../../lib/adminApi";
 import { usePageMeta } from "../../lib/usePageMeta";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { getAllBranches } from "../../lib/branchesApi";
 import type { Branch } from "../../lib/useBranches";
 import Pagination, { type PageMeta } from "../../components/admin/Pagination";
+import LoanNotesModal from "../../components/admin/LoanNotesModal";
 
 type LoanApplication = {
   id: string;
@@ -27,6 +28,8 @@ type LoanApplication = {
   assigned_loan_officer_name: string | null;
   status: string;
   created_at: string;
+  notes_count: number;
+  latest_note: { body: string; author_name: string; created_at: string } | null;
 };
 
 type LoanListResponse = { items: LoanApplication[]; meta: PageMeta };
@@ -61,6 +64,18 @@ const PRODUCTS = [
   { value: "check-off-loans", label: "Check Off Loans" },
 ];
 
+const SORT_OPTIONS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "amount_high", label: "Amount: high to low" },
+  { value: "amount_low", label: "Amount: low to high" },
+  { value: "name", label: "Applicant name (A–Z)" },
+  { value: "branch", label: "Branch (A–Z)" },
+  { value: "product", label: "Product (A–Z)" },
+  { value: "status", label: "Status (pending first)" },
+] as const;
+type SortKey = (typeof SORT_OPTIONS)[number]["value"];
+
 function fmtKes(n: number) {
   return "KES " + Math.round(n).toLocaleString("en-KE");
 }
@@ -77,11 +92,14 @@ export default function AdminLoanApplications() {
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState("");
   const [productFilter, setProductFilter] = useState("");
+  const [branchFilter, setBranchFilter] = useState(""); // "" = all, "none" = no branch assigned, else a branch id
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState(""); // debounced copy that actually drives the request
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [assigningId, setAssigningId] = useState<string | null>(null);
+  const [notesFor, setNotesFor] = useState<LoanApplication | null>(null);
 
   const [exportingXlsx, setExportingXlsx] = useState(false);
   const [exportingSheets, setExportingSheets] = useState(false);
@@ -108,6 +126,8 @@ export default function AdminLoanApplications() {
   if (search) qs.set("q", search);
   if (statusFilter) qs.set("status", statusFilter);
   if (productFilter) qs.set("product_slug", productFilter);
+  if (branchFilter) qs.set("branch_id", branchFilter);
+  if (sortBy !== "newest") qs.set("sort", sortBy);
   const requestKey = qs.toString();
   const listKey = ["admin-loan-applications", requestKey] as const;
 
@@ -171,7 +191,7 @@ export default function AdminLoanApplications() {
       const res = await adminPatch<LoanApplication>(`/api/admin/loan-applications/${item.id}/assign`, {
         assigned_loan_officer_id: officerId || null,
       });
-      patchItem(item.id, () => res);
+      patchItem(item.id, (old) => ({ ...old, ...res })); // merge: the assign response has no notes fields, keep ours
     } catch (err) {
       alert(err instanceof Error ? err.message : "Couldn't assign loan officer.");
     } finally {
@@ -185,7 +205,10 @@ export default function AdminLoanApplications() {
       const res = await adminPatch<LoanApplication>(`/api/admin/loan-applications/${item.id}/assign`, {
         assigned_branch_id: branchId,
       });
-      patchItem(item.id, () => res);
+      patchItem(item.id, (old) => ({ ...old, ...res })); // merge: the assign response has no notes fields, keep ours
+      // A branch office admin who moves a loan to a branch they don't manage loses sight of it, so
+      // re-fetch: the row drops out of their list (and any branch filter/sort stays correct).
+      queryClient.invalidateQueries({ queryKey: ["admin-loan-applications"] });
     } catch (err) {
       alert(err instanceof Error ? err.message : "Couldn't reassign branch.");
     }
@@ -198,6 +221,7 @@ export default function AdminLoanApplications() {
     const params = new URLSearchParams();
     if (statusFilter) params.set("status", statusFilter);
     if (productFilter) params.set("product_slug", productFilter);
+    if (branchFilter) params.set("branch_id", branchFilter);
     if (search) params.set("q", search);
     return params;
   }
@@ -318,6 +342,26 @@ export default function AdminLoanApplications() {
         >
           {PRODUCTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
+        {canAssign && (
+          <select
+            value={branchFilter}
+            onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}
+            aria-label="Filter by branch"
+            className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+          >
+            <option value="">All branches</option>
+            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            <option value="none">No branch assigned</option>
+          </select>
+        )}
+        <select
+          value={sortBy}
+          onChange={(e) => { setSortBy(e.target.value as SortKey); setPage(1); }}
+          aria-label="Sort applications"
+          className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+        >
+          {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
+        </select>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button
@@ -354,7 +398,7 @@ export default function AdminLoanApplications() {
         ) : items.length === 0 ? (
           <p className="p-6 text-sm text-ink-500">{search ? `No applications match “${search}”.` : "No loan applications match this filter."}</p>
         ) : (
-          <table className="w-full min-w-[960px] text-left text-sm">
+          <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="text-xs text-ink-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Applicant</th>
@@ -363,6 +407,7 @@ export default function AdminLoanApplications() {
                 <th className="px-4 py-3 font-medium">Amount / Term</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 {canAssign && <th className="px-4 py-3 font-medium">Loan Officer</th>}
+                <th className="px-4 py-3 font-medium">Notes</th>
                 <th className="px-4 py-3 font-medium">Date</th>
               </tr>
             </thead>
@@ -443,6 +488,25 @@ export default function AdminLoanApplications() {
                       </select>
                     </td>
                   )}
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={() => setNotesFor(l)}
+                      title={l.notes_count > 0 ? "View or add notes" : "Add a note"}
+                      className="flex items-center gap-1.5 rounded-lg border border-mist-200 bg-surface px-2.5 py-1.5 text-xs text-ink-700 hover:bg-mist-50"
+                    >
+                      <MessageSquare size={13} />
+                      {l.notes_count > 0 ? `${l.notes_count} ${l.notes_count === 1 ? "note" : "notes"}` : "Add note"}
+                    </button>
+                    {l.latest_note && (
+                      <p
+                        className="mt-1 max-w-[200px] text-[11px] leading-snug text-ink-500"
+                        style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                        title={`${l.latest_note.author_name}: ${l.latest_note.body}`}
+                      >
+                        <span className="font-medium text-ink-700">{l.latest_note.author_name}:</span> {l.latest_note.body}
+                      </p>
+                    )}
+                  </td>
                   <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(l.created_at)}</td>
                 </tr>
               ))}
@@ -452,6 +516,14 @@ export default function AdminLoanApplications() {
       </div>
 
       {meta && <Pagination meta={meta} onPageChange={setPage} />}
+
+      {notesFor && (
+        <LoanNotesModal
+          applicationId={notesFor.id}
+          applicantName={notesFor.full_name}
+          onClose={() => setNotesFor(null)}
+        />
+      )}
 
       {showShareModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">

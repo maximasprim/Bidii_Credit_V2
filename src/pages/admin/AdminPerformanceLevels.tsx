@@ -20,7 +20,7 @@ const heading = { color: "var(--color-ink-900)" } as const;
 const btn = "rounded-lg border border-mist-200 px-3 py-2 text-sm font-semibold text-ink-700 disabled:opacity-50";
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 const fmt = (n: number | undefined, unit: string) =>
-  n === undefined ? "—" : `${n.toLocaleString("en-KE", { maximumFractionDigits: 2 })}${unit === "percent" ? "%" : ""}`;
+  n === undefined ? "-" : `${n.toLocaleString("en-KE", { maximumFractionDigits: 2 })}${unit === "percent" ? "%" : ""}`;
 
 type Notice = { ok: boolean; text: string } | null;
 type Draft = { id: string | null; label: string; rank: string; note: string; targets: Record<string, string> };

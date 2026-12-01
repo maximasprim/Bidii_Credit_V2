@@ -23,6 +23,43 @@ type Draft = {
   note: string;
 };
 
+/** Blocking rules (errors) and a soft hint (notes) so the three sets of numbers never contradict each other. */
+function checkScale(d: Draft): { errors: string[]; notes: string[] } {
+  const errors: string[] = [];
+  const notes: string[] = [];
+  const b = d.bands;
+  for (let i = 0; i < b.length - 1; i++) {
+    if (!(b[i].min_pct > b[i + 1].min_pct)) {
+      errors.push(`${b[i].label} must start higher than ${b[i + 1].label} (${b[i].min_pct}% is not above ${b[i + 1].min_pct}%).`);
+    }
+  }
+  b.forEach((x, i) => {
+    const pts = d.pi[String(x.rating)];
+    if (!Number.isFinite(pts) || pts < 0 || pts > 300) {
+      errors.push(`${x.label}: points must be between 0 and 300.`);
+      return;
+    }
+    if (pts < x.min_pct) errors.push(`${x.label}: ${pts} points is below where the level starts (${x.min_pct}%).`);
+    if (i > 0 && pts >= b[i - 1].min_pct) errors.push(`${x.label}: ${pts} points reaches into ${b[i - 1].label} (starts at ${b[i - 1].min_pct}%). Use a lower number.`);
+  });
+  const c = d.categories;
+  for (let i = 0; i < c.length - 1; i++) {
+    if (!(c[i].min_score > c[i + 1].min_score)) {
+      errors.push(`${c[i].label} must start higher than ${c[i + 1].label}.`);
+    }
+  }
+  if (errors.length === 0) {
+    const starts = new Set(b.map((x) => x.min_pct));
+    const off = c.slice(0, 3).filter((x) => !starts.has(x.min_score));
+    if (off.length > 0) {
+      notes.push(
+        `${off.map((x) => `${x.label} starts at ${x.min_score}%`).join(", ")}, which falls in the middle of a rating level. This is allowed, but a person's category and rating can then change at different percentages.`,
+      );
+    }
+  }
+  return { errors, notes };
+}
+
 const num = (v: string) => (v === "" ? 0 : Number(v));
 
 function nextMonthStart(): string {
@@ -44,6 +81,7 @@ export default function RatingScaleEditor() {
   const [sample, setSample] = useState("");
   const [preview, setPreview] = useState<ScalePreview | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tryPct, setTryPct] = useState("95");
 
   useEffect(() => {
     let cancelled = false;
@@ -81,6 +119,27 @@ export default function RatingScaleEditor() {
 
   const current = scales.find((s) => s.is_current) ?? scales[0];
   const label = (key: string) => current.categories.find((c) => c.key === key)?.label ?? key;
+
+  const check = checkScale(draft);
+
+  const tryNum = tryPct.trim() === "" ? NaN : Number(tryPct);
+  const example = (() => {
+    if (!Number.isFinite(tryNum)) return null;
+    const band = draft.bands.find((x) => tryNum >= x.min_pct) ?? draft.bands[draft.bands.length - 1];
+    const cat = draft.categories.find((x) => tryNum >= x.min_score) ?? draft.categories[draft.categories.length - 1];
+    return { rating: band.rating, level: band.label, points: draft.pi[String(band.rating)] ?? 0, category: cat.label };
+  })();
+
+  /** Snap Above / Meeting / Approaching to where rating 5 / 3 / 2 start. */
+  function alignCategories() {
+    if (!draft) return;
+    const start = (r: number) => draft.bands.find((x) => x.rating === r)?.min_pct;
+    const targets = [start(5), start(3), start(2)];
+    setDraft({
+      ...draft,
+      categories: draft.categories.map((x, i) => (i < 3 && targets[i] !== undefined ? { ...x, min_score: targets[i] as number } : x)),
+    });
+  }
 
   async function runPreview() {
     if (!draft) return;
@@ -147,7 +206,7 @@ export default function RatingScaleEditor() {
                 <tr key={s.id} className="border-t border-mist-200 text-ink-700">
                   <td className="py-2 pr-3">{s.effective_from}</td>
                   <td className="py-2 pr-3">{s.categories.slice(0, 3).map((c) => c.min_score).join(" / ")}</td>
-                  <td className="py-2 pr-3">{s.note ?? "—"}</td>
+                  <td className="py-2 pr-3">{s.note ?? "-"}</td>
                   <td className="py-2 pr-3">{s.is_current ? "In force" : new Date(s.effective_from) > new Date() ? "Scheduled" : "Superseded"}</td>
                 </tr>
               ))}
@@ -160,20 +219,75 @@ export default function RatingScaleEditor() {
       <section className={card}>
         <h2 className="mb-1 font-display text-sm font-bold" style={heading}>Create a new scale</h2>
         <p className="mb-4 text-xs text-ink-500">
-          A score at or above a category's minimum falls in that category. Minimums must decrease from top to bottom and the lowest is always 0.
+          Fill in one table. Each row is a level: the achievement % where it starts, and the points it counts as. The checks below keep the numbers consistent, so they can't contradict each other.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="text-xs text-ink-500 sm:col-span-2">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs text-ink-500">
             Takes effect on
             <input type="date" className={`${input} mt-1 w-full`} value={draft.effectiveFrom} onChange={(e) => setDraft({ ...draft, effectiveFrom: e.target.value })} />
           </label>
-          <label className="text-xs text-ink-500 sm:col-span-2">
+          <label className="text-xs text-ink-500">
             Note (why)
             <input className={`${input} mt-1 w-full`} maxLength={300} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
           </label>
+        </div>
+
+        <h3 className="mb-2 mt-5 text-xs font-bold text-ink-700">1. Levels, ratings and points</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Rating levels with their starting percentage and points</caption>
+            <thead>
+              <tr className="text-xs text-ink-500">
+                <th scope="col" className="py-2 pr-3">Rating</th>
+                <th scope="col" className="py-2 pr-3">Level</th>
+                <th scope="col" className="py-2 pr-3">Starts at (% of target)</th>
+                <th scope="col" className="py-2 pr-3">Covers</th>
+                <th scope="col" className="py-2 pr-3">Counts as (points)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {draft.bands.map((b, i) => {
+                const last = i === draft.bands.length - 1;
+                const upper = i === 0 ? null : draft.bands[i - 1].min_pct;
+                return (
+                  <tr key={b.rating} className="border-t border-mist-200 text-ink-700">
+                    <td className="py-2 pr-3 font-semibold">{b.rating}</td>
+                    <td className="py-2 pr-3">{b.label}</td>
+                    <td className="py-2 pr-3">
+                      <input
+                        type="number"
+                        aria-label={`${b.label}: starts at percent`}
+                        className={`${input} w-28`}
+                        value={b.min_pct}
+                        disabled={last}
+                        onChange={(e) => setDraft({ ...draft, bands: draft.bands.map((x, j) => (j === i ? { ...x, min_pct: num(e.target.value) } : x)) })}
+                      />
+                    </td>
+                    <td className="py-2 pr-3 text-ink-500">{upper === null ? `${b.min_pct}% and above` : `${b.min_pct}% to under ${upper}%`}</td>
+                    <td className="py-2 pr-3">
+                      <input
+                        type="number"
+                        aria-label={`${b.label}: counts as points`}
+                        className={`${input} w-28`}
+                        value={draft.pi[String(b.rating)] ?? 0}
+                        onChange={(e) => setDraft({ ...draft, pi: { ...draft.pi, [String(b.rating)]: num(e.target.value) } })}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-ink-500">
+          Someone who reaches a level's starting % gets that rating, and the rating counts as the points shown. The lowest level always starts at 0%.
+        </p>
+
+        <h3 className="mb-2 mt-5 text-xs font-bold text-ink-700">2. Categories (the colour tags)</h3>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {draft.categories.map((c, i) => (
             <label key={c.key} className="text-xs text-ink-500">
-              {c.label}: minimum score
+              {c.label}: starts at (%)
               <input
                 type="number"
                 className={`${input} mt-1 w-full`}
@@ -185,30 +299,37 @@ export default function RatingScaleEditor() {
           ))}
         </div>
 
-        <h3 className="mb-2 mt-5 text-xs font-bold text-ink-700">Achievement % to appraisal rating (1-5)</h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {draft.bands.map((b, i) => (
-            <label key={b.rating} className="text-xs text-ink-500">
-              {b.rating} {b.label}: from %
-              <input
-                type="number"
-                className={`${input} mt-1 w-full`}
-                value={b.min_pct}
-                disabled={i === draft.bands.length - 1}
-                onChange={(e) => setDraft({ ...draft, bands: draft.bands.map((x, j) => (j === i ? { ...x, min_pct: num(e.target.value) } : x)) })}
-              />
-            </label>
-          ))}
+        <div className="mt-4 rounded-xl border border-mist-200 p-3 text-xs" aria-live="polite">
+          {check.errors.length > 0 ? (
+            <ul className="space-y-1 text-red-600">
+              {check.errors.map((m) => (
+                <li key={m} className="flex gap-1.5"><AlertCircle size={14} className="mt-0.5 shrink-0" /> {m}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="flex items-center gap-1.5 text-green-700"><Check size={14} /> All numbers are consistent.</p>
+          )}
+          {check.notes.length > 0 && (
+            <div className="mt-2 text-ink-500">
+              {check.notes.map((m) => (
+                <p key={m}>{m}</p>
+              ))}
+              <button type="button" onClick={alignCategories} disabled={check.errors.length > 0} className="mt-2 rounded-lg border border-mist-200 px-3 py-1.5 text-xs font-semibold text-ink-700 disabled:opacity-50">
+                Align categories to ratings
+              </button>
+            </div>
+          )}
         </div>
 
-        <h3 className="mb-2 mt-5 text-xs font-bold text-ink-700">Rating to performance index</h3>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {["5", "4", "3", "2", "1"].map((r) => (
-            <label key={r} className="text-xs text-ink-500">
-              Rating {r} counts as
-              <input type="number" className={`${input} mt-1 w-full`} value={draft.pi[r] ?? 0} onChange={(e) => setDraft({ ...draft, pi: { ...draft.pi, [r]: num(e.target.value) } })} />
-            </label>
-          ))}
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-500">
+          <label htmlFor="try-pct">Try it: someone achieves</label>
+          <input id="try-pct" type="number" className={`${input} w-24`} value={tryPct} onChange={(e) => setTryPct(e.target.value)} />
+          <span>%</span>
+          {example && check.errors.length === 0 && (
+            <span className="text-ink-700">
+              {"->"} rating {example.rating} ({example.level}), counts as {example.points} points, category: {example.category}
+            </span>
+          )}
         </div>
 
         <h3 className="mb-2 mt-5 text-xs font-bold text-ink-700">Preview before saving</h3>
@@ -247,7 +368,7 @@ export default function RatingScaleEditor() {
         )}
 
         <div className="mt-5 flex items-center gap-3">
-          <button type="button" onClick={() => void save()} disabled={busy} className="rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ background: "var(--color-ink-900)" }}>
+          <button type="button" onClick={() => void save()} disabled={busy || check.errors.length > 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ background: "var(--color-ink-900)" }}>
             Save new scale
           </button>
           {msg && (

@@ -310,15 +310,15 @@ export default function AdminCareerApplications() {
                 <div className="mb-5 grid gap-3 rounded-xl border border-mist-200 bg-mist-50 p-4 text-xs sm:grid-cols-3">
                   <div>
                     <p className="font-semibold uppercase tracking-wide text-ink-400">Location</p>
-                    <p className="mt-1 text-sm text-ink-700">{selectedCoverLetter.location ?? "—"}</p>
+                    <p className="mt-1 text-sm text-ink-700">{selectedCoverLetter.location ?? "-"}</p>
                   </div>
                   <div>
                     <p className="font-semibold uppercase tracking-wide text-ink-400">Date available</p>
-                    <p className="mt-1 text-sm text-ink-700">{selectedCoverLetter.date_available ?? "—"}</p>
+                    <p className="mt-1 text-sm text-ink-700">{selectedCoverLetter.date_available ?? "-"}</p>
                   </div>
                   <div>
                     <p className="font-semibold uppercase tracking-wide text-ink-400">Desired pay</p>
-                    <p className="mt-1 text-sm text-ink-700">{selectedCoverLetter.desired_pay ?? "—"}</p>
+                    <p className="mt-1 text-sm text-ink-700">{selectedCoverLetter.desired_pay ?? "-"}</p>
                   </div>
                 </div>
               )}

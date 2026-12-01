@@ -117,6 +117,10 @@ export default function AdminRolePermissions() {
           Choose which dashboard menus each role can see. Changes take effect the next time that admin loads a page -
           no need for them to log out and back in.
         </p>
+        <p className="mt-1 text-xs text-ink-500">
+          Turning off <b>Tasks</b> for a role only hides that page: tasks are still created for those people automatically (new loans, reviews, appraisals…),
+          they just can't open their list until Tasks is switched back on.
+        </p>
       </div>
 
       {loadError && (

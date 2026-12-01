@@ -316,15 +316,15 @@ export default function AdminATSCandidate() {
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Location</p>
-                  <p className="mt-1 text-sm text-ink-700">{application.location ?? "—"}</p>
+                  <p className="mt-1 text-sm text-ink-700">{application.location ?? "-"}</p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Date available</p>
-                  <p className="mt-1 text-sm text-ink-700">{application.date_available ?? "—"}</p>
+                  <p className="mt-1 text-sm text-ink-700">{application.date_available ?? "-"}</p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Desired pay</p>
-                  <p className="mt-1 text-sm text-ink-700">{application.desired_pay ?? "—"}</p>
+                  <p className="mt-1 text-sm text-ink-700">{application.desired_pay ?? "-"}</p>
                 </div>
               </div>
             </Card>
@@ -901,15 +901,15 @@ function CriteriaList({ label, icon, items }: { label: string; icon: React.React
 //               <div className="grid gap-4 sm:grid-cols-3">
 //                 <div>
 //                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Location</p>
-//                   <p className="mt-1 text-sm text-ink-700">{application.location ?? "—"}</p>
+//                   <p className="mt-1 text-sm text-ink-700">{application.location ?? "-"}</p>
 //                 </div>
 //                 <div>
 //                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Date available</p>
-//                   <p className="mt-1 text-sm text-ink-700">{application.date_available ?? "—"}</p>
+//                   <p className="mt-1 text-sm text-ink-700">{application.date_available ?? "-"}</p>
 //                 </div>
 //                 <div>
 //                   <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Desired pay</p>
-//                   <p className="mt-1 text-sm text-ink-700">{application.desired_pay ?? "—"}</p>
+//                   <p className="mt-1 text-sm text-ink-700">{application.desired_pay ?? "-"}</p>
 //                 </div>
 //               </div>
 //             </Card>

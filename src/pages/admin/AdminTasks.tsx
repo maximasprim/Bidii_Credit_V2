@@ -52,7 +52,7 @@ const label = (s: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 const PRIORITY_COLOR: Record<string, string> = { low: "#6B7280", medium: "#2563EB", high: "#D97706", urgent: "#DC2626" };
-const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "-");
 
 function telHref(raw: string): string {
   const d = raw.replace(/[^\d+]/g, "");
@@ -566,11 +566,11 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
             {task.description && <p className="whitespace-pre-wrap text-sm text-ink-700">{task.description}</p>}
             <dl className="grid grid-cols-2 gap-2 text-xs text-ink-500">
               <div><dt>Assignee</dt><dd className="text-sm text-ink-700">{task.assigned_to_name ?? "Unassigned"}</dd></div>
-              <div><dt>Created by</dt><dd className="text-sm text-ink-700">{task.created_by_name ?? "—"}</dd></div>
+              <div><dt>Created by</dt><dd className="text-sm text-ink-700">{task.created_by_name ?? "-"}</dd></div>
               <div><dt>Priority</dt><dd className="text-sm font-semibold" style={{ color: PRIORITY_COLOR[task.priority] }}>{label(task.priority)}</dd></div>
               <div><dt>Due</dt><dd className="text-sm" style={{ color: task.is_overdue ? "#DC2626" : undefined }}>{fmtDate(task.due_date)}</dd></div>
             </dl>
-            {task.auto && <p className="text-xs text-ink-500">Created automatically — it closes by itself when the work is done.</p>}
+            {task.auto && <p className="text-xs text-ink-500">Created automatically - it closes by itself when the work is done.</p>}
             {task.related_path && (
               <Link to={task.related_path} className="text-sm font-semibold text-ember-600 hover:underline">Open related page →</Link>
             )}

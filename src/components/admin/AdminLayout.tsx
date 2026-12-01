@@ -49,7 +49,7 @@ const tabs = [
   { to: "/admin/my-performance", label: "My Performance", icon: Target },
   { to: "/admin/performance", label: "Staff Performance", icon: TrendingUp },
   { to: "/admin/performance-settings", label: "Performance Settings", icon: SlidersHorizontal },
-  { to: "/admin/users", label: "Admin Users", icon: Users },
+  { to: "/admin/users", label: "System Users", icon: Users },
   { to: "/admin/role-permissions", label: "Roles & Permissions", icon: ShieldCheck },
 ];
 
@@ -101,10 +101,10 @@ export default function AdminLayout() {
   const allowedMenus = resolveAllowedMenus(role, fetchedAllowedMenus);
 
   // Only enforced once we confidently know the role (see resolveAllowedMenus)
-  // — if the role can't be read for any reason, this is skipped rather than
+  // - if the role can't be read for any reason, this is skipped rather than
   // risking a redirect loop or locking someone out on a technicality.
   // Bounces to this role's own first allowed page, not a hardcoded "/admin"
-  // — Overview ("/admin") is itself a configurable menu entry now (see
+  // - Overview ("/admin") is itself a configurable menu entry now (see
   // MENU_REGISTRY), so a role with Overview turned off would otherwise
   // infinite-loop: redirected to "/admin", found not allowed, redirected
   // to "/admin" again, forever.

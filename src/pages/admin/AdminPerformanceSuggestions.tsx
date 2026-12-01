@@ -77,7 +77,7 @@ function Card({ r, canManage, reload }: { r: Recommendation; canManage: boolean;
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${SEVERITY[r.severity] ?? SEVERITY.info}`}>{r.severity}</span>
         {r.restricted && <span className="rounded-full border border-mist-200 px-2 py-0.5 text-[11px] font-semibold text-ink-600">Restricted: HR, direct manager and the person</span>}
-        <span className="text-xs text-ink-500">{r.entity_name ?? "—"} · {r.period_key} · {r.status}</span>
+        <span className="text-xs text-ink-500">{r.entity_name ?? "-"} · {r.period_key} · {r.status}</span>
       </div>
       <h3 className="mt-1 text-sm font-bold" style={{ color: "var(--color-ink-900)" }}>{r.title}</h3>
       {r.detail && <p className="text-sm text-ink-700">{r.detail}</p>}

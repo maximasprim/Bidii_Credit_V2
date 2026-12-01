@@ -148,9 +148,9 @@ export default function AdminPerformanceAppraisals() {
                 {items.map((a) => (
                   <tr key={a.id} className="border-t border-mist-200 text-ink-700">
                     <td className="py-2 pr-3 font-medium">{a.profile_name}</td><td className="py-2 pr-3">{a.period_label}</td><td className="py-2 pr-3">{STATUS[a.status]}</td>
-                    <td className="py-2 pr-3">{a.current_step_label ?? "—"}{a.awaiting_me && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Your turn</span>}</td>
-                    <td className="py-2 pr-3">{a.open_disputes > 0 ? `${a.open_disputes} open` : "—"}</td>
-                    <td className="py-2 pr-3 tabular-nums">{a.final_weighted_rating !== null ? `${a.final_weighted_rating.toFixed(2)} / 5` : "—"}</td>
+                    <td className="py-2 pr-3">{a.current_step_label ?? "-"}{a.awaiting_me && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Your turn</span>}</td>
+                    <td className="py-2 pr-3">{a.open_disputes > 0 ? `${a.open_disputes} open` : "-"}</td>
+                    <td className="py-2 pr-3 tabular-nums">{a.final_weighted_rating !== null ? `${a.final_weighted_rating.toFixed(2)} / 5` : "-"}</td>
                     <td className="py-2"><Link to={`/admin/performance/appraisals/${a.id}`} className="text-xs font-semibold text-ink-700 underline">Open</Link></td>
                   </tr>
                 ))}

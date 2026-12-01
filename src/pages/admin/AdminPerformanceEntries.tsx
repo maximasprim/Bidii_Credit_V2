@@ -89,7 +89,7 @@ function Queue({ initial }: { initial: QueueInitial }) {
                 {items.map((i) => (
                   <tr key={i.entry_id} className="border-t border-mist-200 text-ink-700">
                     <td className="py-2 pr-2"><input type="checkbox" aria-label={`Select ${i.profile_name} ${i.label}`} checked={picked.has(i.entry_id)} onChange={() => toggle(i.entry_id)} /></td>
-                    <td className="py-2 pr-3 font-medium">{i.profile_name}</td><td className="py-2 pr-3">{i.unit_name ?? "—"}</td><td className="py-2 pr-3">{i.month.slice(0, 7)}</td>
+                    <td className="py-2 pr-3 font-medium">{i.profile_name}</td><td className="py-2 pr-3">{i.unit_name ?? "-"}</td><td className="py-2 pr-3">{i.month.slice(0, 7)}</td>
                     <td className="py-2 pr-3">{i.label}</td><td className="py-2 pr-3 tabular-nums">{i.value.toLocaleString("en-KE")}{i.unit === "percent" ? "%" : ""}</td>
                     <td className="py-2 tabular-nums">{i.target === null ? "no target" : i.target.toLocaleString("en-KE")}</td>
                   </tr>

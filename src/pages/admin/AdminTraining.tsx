@@ -212,7 +212,7 @@ export default function AdminTraining() {
                         <span className="tabular text-xs text-ink-500">{p.acknowledged}/{p.required_total}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-ink-500">{p.pending_titles.length ? p.pending_titles.join(", ") : "—"}</td>
+                    <td className="px-4 py-3 text-xs text-ink-500">{p.pending_titles.length ? p.pending_titles.join(", ") : "-"}</td>
                   </tr>
                 ))}
               </tbody>
