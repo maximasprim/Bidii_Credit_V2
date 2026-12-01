@@ -99,3 +99,15 @@
   --swiper-pagination-bullet-inactive-color: var(--color-mist-200);
   --swiper-pagination-bullet-inactive-opacity: 1;
 }
+
+/* Notifications side panel on phones: slides in from the right. (sm+ keeps the plain dropdown.) */
+@keyframes notif-slide-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@media (max-width: 639px) {
+  .notif-panel { animation: notif-slide-in 160ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notif-panel { animation: none; }
+}

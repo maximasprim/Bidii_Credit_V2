@@ -315,8 +315,8 @@ export default function AdminLoanApplications() {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-72">
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <div className="relative col-span-2 w-full sm:w-72">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
           <input
             type="search"
@@ -330,7 +330,7 @@ export default function AdminLoanApplications() {
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+          className="w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4"
         >
           <option value="">All statuses</option>
           {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
@@ -338,7 +338,7 @@ export default function AdminLoanApplications() {
         <select
           value={productFilter}
           onChange={(e) => { setProductFilter(e.target.value); setPage(1); }}
-          className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+          className="w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4"
         >
           {PRODUCTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
         </select>
@@ -347,7 +347,7 @@ export default function AdminLoanApplications() {
             value={branchFilter}
             onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}
             aria-label="Filter by branch"
-            className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+            className="w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4"
           >
             <option value="">All branches</option>
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -358,17 +358,17 @@ export default function AdminLoanApplications() {
           value={sortBy}
           onChange={(e) => { setSortBy(e.target.value as SortKey); setPage(1); }}
           aria-label="Sort applications"
-          className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+          className={`${canAssign ? "" : "col-span-2 "}w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4`}
         >
           {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
         </select>
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="col-span-2 grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:items-center">
           <button
             onClick={openColumnsModal}
             disabled={exportingXlsx}
             title="Choose which columns to include, then download every branch as a sheet in one .xlsx workbook"
-            className="flex items-center gap-1.5 rounded-xl border border-mist-200 bg-surface px-3.5 py-2 text-sm text-ink-700 hover:bg-mist-50 disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-mist-200 bg-surface px-3.5 py-2 text-sm text-ink-700 hover:bg-mist-50 disabled:opacity-50"
           >
             {exportingXlsx ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
             Export Excel
@@ -377,10 +377,11 @@ export default function AdminLoanApplications() {
             onClick={openShareModal}
             disabled={exportingSheets}
             title="Create a live Google Sheet with a tab per branch, shared to an email you choose"
-            className="flex items-center gap-1.5 rounded-xl border border-mist-200 bg-surface px-3.5 py-2 text-sm text-ink-700 hover:bg-mist-50 disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-mist-200 bg-surface px-3.5 py-2 text-sm text-ink-700 hover:bg-mist-50 disabled:opacity-50"
           >
             {exportingSheets ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
-            Export to Google Sheets
+            <span className="sm:hidden">Google Sheets</span>
+            <span className="hidden sm:inline">Export to Google Sheets</span>
           </button>
         </div>
       </div>
@@ -392,12 +393,16 @@ export default function AdminLoanApplications() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-mist-200 bg-surface">
-        {loading ? (
-          <p className="p-6 text-sm text-ink-500">Loading…</p>
-        ) : items.length === 0 ? (
+      {loading ? (
+        <div className="rounded-2xl border border-mist-200 bg-surface"><p className="p-6 text-sm text-ink-500">Loading…</p></div>
+      ) : items.length === 0 ? (
+        <div className="rounded-2xl border border-mist-200 bg-surface">
           <p className="p-6 text-sm text-ink-500">{search ? `No applications match “${search}”.` : "No loan applications match this filter."}</p>
-        ) : (
+        </div>
+      ) : (
+        <>
+          {/* Wide screens (sidebar visible): the full table. Phones / small tablets: one card per application. */}
+          <div className="hidden overflow-x-auto rounded-2xl border border-mist-200 bg-surface lg:block">
           <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="text-xs text-ink-500">
               <tr>
@@ -512,8 +517,114 @@ export default function AdminLoanApplications() {
               ))}
             </tbody>
           </table>
-        )}
-      </div>
+          </div>
+          <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+            {items.map((l) => (
+              <li key={l.id} className="rounded-2xl border border-mist-200 bg-surface p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words font-semibold" style={{ color: "var(--color-ink-900)" }}>{l.full_name}</p>
+                    <p className="mt-0.5 text-[11px] text-ink-500">{fmtDate(l.created_at)}</p>
+                  </div>
+                  {l.phone && (
+                    <a
+                      href={toTelHref(l.phone)}
+                      aria-label={`Call ${l.full_name}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700 hover:bg-green-100"
+                    >
+                      <Phone size={13} /> {l.phone}
+                    </a>
+                  )}
+                </div>
+
+                <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-mist-50 px-3 py-2.5">
+                  <div>
+                    <p className="tabular text-base font-semibold" style={{ color: "var(--color-ink-900)" }}>{fmtKes(l.amount)}</p>
+                    <p className="text-xs text-ink-500">{l.term_value} {l.term_unit}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm">{l.product_name}</p>
+                    <p className="text-xs text-ink-500">{l.tier_label}</p>
+                  </div>
+                </div>
+
+                <p className="mt-2 text-xs text-ink-500">{l.county ? `${l.county} · ` : ""}{l.location || "-"}</p>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <label className="block min-w-0">
+                    <span className="mb-1 block text-[11px] font-medium text-ink-500">Status</span>
+                    <select
+                      value={l.status}
+                      disabled={updatingId === l.id}
+                      onChange={(e) => updateStatus(l.id, e.target.value)}
+                      className="w-full min-w-0 rounded-lg border border-mist-200 bg-surface px-2 py-2 text-base text-ink-700 focus:outline-none disabled:opacity-50"
+                    >
+                      {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                    </select>
+                  </label>
+                  {canAssign ? (
+                    <label className="block min-w-0">
+                      <span className="mb-1 block text-[11px] font-medium text-ink-500">Loan officer</span>
+                      <select
+                        value={l.assigned_loan_officer_id ?? ""}
+                        disabled={assigningId === l.id}
+                        onChange={(e) => assignOfficer(l, e.target.value)}
+                        className="w-full min-w-0 truncate rounded-lg border border-mist-200 bg-surface px-2 py-2 text-base text-ink-700 focus:outline-none disabled:opacity-50"
+                      >
+                        <option value="">Unassigned</option>
+                        {l.assigned_loan_officer_id && !officersFor(l).some((o) => o.id === l.assigned_loan_officer_id) && (
+                          <option value={l.assigned_loan_officer_id}>{l.assigned_loan_officer_name || "Current officer"}</option>
+                        )}
+                        {officersFor(l).map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.username} - {formatAgentRole(o.role)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <div className="min-w-0">
+                      <span className="mb-1 block text-[11px] font-medium text-ink-500">Branch</span>
+                      <p className="py-2 text-sm font-medium">{l.assigned_branch_name || "Unassigned"}</p>
+                    </div>
+                  )}
+                  {canAssign && (
+                    <label className="col-span-2 block min-w-0">
+                      <span className="mb-1 block text-[11px] font-medium text-ink-500">
+                        Branch
+                        {l.branch_assignment_method && <span className="ml-1 uppercase text-ink-400">via {l.branch_assignment_method}</span>}
+                      </span>
+                      <select
+                        value={l.assigned_branch_id ?? ""}
+                        onChange={(e) => reassignBranch(l, e.target.value)}
+                        className="w-full min-w-0 rounded-lg border border-mist-200 bg-surface px-2 py-2 text-base text-ink-700 focus:outline-none"
+                      >
+                        {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </div>
+
+                <button
+                  onClick={() => setNotesFor(l)}
+                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 hover:bg-mist-50"
+                >
+                  <MessageSquare size={14} />
+                  {l.notes_count > 0 ? `${l.notes_count} ${l.notes_count === 1 ? "note" : "notes"}` : "Add note"}
+                </button>
+                {l.latest_note && (
+                  <p
+                    className="mt-1.5 text-xs leading-snug text-ink-500"
+                    style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
+                  >
+                    <span className="font-medium text-ink-700">{l.latest_note.author_name}:</span> {l.latest_note.body}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       {meta && <Pagination meta={meta} onPageChange={setPage} />}
 

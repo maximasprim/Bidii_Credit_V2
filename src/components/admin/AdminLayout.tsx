@@ -232,7 +232,7 @@ export default function AdminLayout() {
             </button>
           </div>
 
-          <nav className="flex flex-col gap-1">
+          <nav className="flex flex-col gap-1 mb-8">
             {visibleTabs.map((tab) => (
               <NavLink
                 key={tab.to}
@@ -264,7 +264,7 @@ export default function AdminLayout() {
 
         {/* relative: anything absolutely positioned inside a page (the hidden sr-only labels and file inputs) is contained and scrolls with this area, instead of landing far down the browser page and making it scroll too */}
         <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-8xl px-2 py-3">
+          <div className="mx-auto max-w-8xl px-1 py-2">
             {showPerformanceTabs && <PerformanceTabs />}
             <Outlet />
           </div>

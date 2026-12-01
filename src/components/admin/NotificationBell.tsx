@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { listMyNotifications, markNotificationRead, markAllNotificationsRead, type InternalNotification } from "../../lib/internalNotificationsApi";
 
@@ -85,34 +85,54 @@ export default function NotificationBell() {
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-14 z-50 rounded-2xl border border-mist-200 bg-surface shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80">
-          <div className="flex items-center justify-between border-b border-mist-200 px-4 py-3">
-            <p className="text-sm font-semibold text-ink-900">Notifications</p>
-            {unreadCount > 0 && (
-              <button onClick={onMarkAllRead} className="text-xs font-medium text-brand-600 hover:text-brand-700">
-                Mark all read
-              </button>
-            )}
-          </div>
-          <div className="max-h-[60vh] overflow-y-auto sm:max-h-96">
-            {items.length === 0 ? (
-              <p className="p-4 text-sm text-ink-400">No notifications yet.</p>
-            ) : (
-              items.map((n) => (
-                <Link
-                  key={n.id}
-                  to={n.link_path ?? "/admin"}
-                  onClick={() => onOpenNotification(n)}
-                  className={`block border-b border-mist-100 px-4 py-3 text-sm last:border-b-0 hover:bg-mist-50 ${n.is_read ? "text-ink-500" : "font-medium text-ink-900"}`}
+        <>
+          {/* Phones only: dim the page behind the side panel; tapping it closes the panel. */}
+          <div className="fixed inset-x-0 bottom-0 top-14 z-40 bg-black/30 sm:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
+
+          {/* Phones: a right-hand side panel (about half the screen, never narrower than 240px) under the header.
+              sm and up: the original dropdown anchored under the bell. */}
+          <div
+            className="notif-panel fixed bottom-0 right-0 top-14 z-50 flex w-1/2 min-w-[240px] flex-col rounded-l-2xl border-l border-mist-200 bg-surface shadow-xl sm:absolute sm:bottom-auto sm:left-auto sm:top-11 sm:w-80 sm:min-w-0 sm:rounded-2xl sm:border"
+            role="dialog"
+            aria-label="Notifications"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-mist-200 px-4 py-3">
+              <p className="text-sm font-semibold text-ink-900">Notifications</p>
+              <div className="flex items-center gap-2">
+                {unreadCount > 0 && (
+                  <button onClick={onMarkAllRead} className="text-xs font-medium text-brand-600 hover:text-brand-700">
+                    Mark all read
+                  </button>
+                )}
+                <button
+                  onClick={() => setOpen(false)}
+                  aria-label="Close notifications"
+                  className="rounded-full p-1 text-ink-500 hover:bg-mist-100 sm:hidden"
                 >
-                  {!n.is_read && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" />}
-                  {n.message}
-                  <p className="mt-0.5 text-xs font-normal text-ink-400">{timeAgo(n.created_at)}</p>
-                </Link>
-              ))
-            )}
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)] sm:max-h-96 sm:flex-none sm:pb-0">
+              {items.length === 0 ? (
+                <p className="p-4 text-sm text-ink-400">No notifications yet.</p>
+              ) : (
+                items.map((n) => (
+                  <Link
+                    key={n.id}
+                    to={n.link_path ?? "/admin"}
+                    onClick={() => onOpenNotification(n)}
+                    className={`block break-words border-b border-mist-100 px-4 py-3 text-sm last:border-b-0 hover:bg-mist-50 ${n.is_read ? "text-ink-500" : "font-medium text-ink-900"}`}
+                  >
+                    {!n.is_read && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-brand-600" />}
+                    {n.message}
+                    <p className="mt-0.5 text-xs font-normal text-ink-400">{timeAgo(n.created_at)}</p>
+                  </Link>
+                ))
+              )}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
