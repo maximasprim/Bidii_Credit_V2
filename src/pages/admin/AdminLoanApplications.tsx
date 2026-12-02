@@ -41,6 +41,10 @@ function formatAgentRole(role: string): string {
 }
 
 const STATUSES = ["pending", "assigned", "in_progress", "contacted", "approved", "declined", "withdrawn"];
+// Statuses that still exist in the system (and still show on loans that already have them) but are
+// no longer offered as a choice in each row's status dropdown. Remove an entry here to bring it back.
+const HIDDEN_STATUSES = ["contacted"];
+const statusOptions = (current: string) => STATUSES.filter((s) => !HIDDEN_STATUSES.includes(s) || s === current);
 const statusLabel = (s: string) => {
   const t = s.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -469,7 +473,7 @@ export default function AdminLoanApplications() {
                       onChange={(e) => updateStatus(l.id, e.target.value)}
                       className="rounded-lg border border-mist-200 bg-surface px-2 py-1.5 text-xs text-ink-700 focus:outline-none disabled:opacity-50"
                     >
-                      {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                      {statusOptions(l.status).map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                     </select>
                   </td>
                   {canAssign && (
@@ -559,7 +563,7 @@ export default function AdminLoanApplications() {
                       onChange={(e) => updateStatus(l.id, e.target.value)}
                       className="w-full min-w-0 rounded-lg border border-mist-200 bg-surface px-2 py-2 text-base text-ink-700 focus:outline-none disabled:opacity-50"
                     >
-                      {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+                      {statusOptions(l.status).map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                     </select>
                   </label>
                   {canAssign ? (
