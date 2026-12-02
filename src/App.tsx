@@ -34,6 +34,8 @@ const PlaceholderPage = lazy(() => import("./pages/PlaceholderPage"));
 // Footer/sticky CTA), gated by its own auth provider, code-split as its
 // own chunk since it's irrelevant to the vast majority of visitors.
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
+const AdminForgotPassword = lazy(() => import("./pages/admin/AdminForgotPassword"));
+const AdminResetPassword = lazy(() => import("./pages/admin/AdminResetPassword"));
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminContacts = lazy(() => import("./pages/admin/AdminContacts"));
@@ -136,6 +138,8 @@ function AdminApp() {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="login" element={<AdminLogin />} />
+          <Route path="forgot-password" element={<AdminForgotPassword />} />
+          <Route path="reset-password" element={<AdminResetPassword />} />
           <Route element={<AdminLayout />}>
             <Route index element={<AdminOverview />} />
             <Route path="contacts" element={<AdminContacts />} />
