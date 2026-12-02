@@ -48,6 +48,7 @@ export default function AdminTraining() {
   const [compliance, setCompliance] = useState<Compliance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [booted, setBooted] = useState(false); // false until the first load finishes, so the page appears all at once
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick((n) => n + 1), []);
 
@@ -68,15 +69,24 @@ export default function AdminTraining() {
     if (category) qs.set("category", category);
     if (search) qs.set("q", search);
     if (pendingOnly) qs.set("pending_only", "true");
-    adminGet<Listing>(`/api/admin/training?${qs}`)
-      .then((r) => {
+    // The "required reading" card and the materials list are fetched together and applied in ONE update,
+    // so the page never shows one before the other.
+    const summaryReq = adminGet<Progress>("/api/admin/training/summary").catch(() => null);
+    Promise.all([adminGet<Listing>(`/api/admin/training?${qs}`), summaryReq])
+      .then(([r, prog]) => {
         if (!live) return;
         setData(r);
+        if (prog) setProgress(prog);
         setError(null);
+        setLoading(false);
+        setBooted(true);
       })
-      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load training materials."))
-      .finally(() => live && setLoading(false));
-    adminGet<Progress>("/api/admin/training/summary").then((r) => live && setProgress(r)).catch(() => {});
+      .catch((e) => {
+        if (!live) return;
+        setError(e instanceof Error ? e.message : "Couldn't load training materials.");
+        setLoading(false);
+        setBooted(true);
+      });
     return () => {
       live = false;
     };
@@ -142,6 +152,10 @@ export default function AdminTraining() {
 
   return (
     <div>
+      {!booted ? (
+        <p className="rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500">Loading…</p>
+      ) : (
+        <>
       {progress && progress.required_total > 0 && (
         <div className="mb-5 rounded-2xl border border-mist-200 bg-surface p-4">
           <div className="mb-2 flex items-center justify-between text-sm">
@@ -159,18 +173,31 @@ export default function AdminTraining() {
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex items-center gap-2 md:flex-wrap">
         {canManage && (
           <>
-            {(["materials", "compliance"] as const).map((v) => (
-              <button key={v} onClick={() => setView(v)} className={`rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "text-white" : "border border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`} style={view === v ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
-                {v === "materials" ? "Materials" : "Who has acknowledged"}
-              </button>
-            ))}
+            {/* Phones: the two views collapse into one dropdown that shares a row with "Add material". */}
+            <select
+              value={view}
+              onChange={(e) => setView(e.target.value as "materials" | "compliance")}
+              aria-label="Choose view"
+              className="min-w-0 flex-1 rounded-xl border border-mist-200 bg-surface px-3 py-2.5 text-sm font-semibold text-ink-900 focus:outline-none md:hidden"
+            >
+              <option value="materials">Materials</option>
+              <option value="compliance">Who has acknowledged</option>
+            </select>
+            {/* Tablets and up: the original tab pills. */}
+            <div className="hidden md:contents">
+              {(["materials", "compliance"] as const).map((v) => (
+                <button key={v} onClick={() => setView(v)} className={`rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "text-white" : "border border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`} style={view === v ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
+                  {v === "materials" ? "Materials" : "Who has acknowledged"}
+                </button>
+              ))}
+            </div>
           </>
         )}
         {canManage && (
-          <button onClick={() => setEditing("new")} className="ml-auto flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-white" style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}>
+          <button onClick={() => setEditing("new")} className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white md:ml-auto md:py-2" style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}>
             <Plus size={14} /> Add material
           </button>
         )}
@@ -183,13 +210,34 @@ export default function AdminTraining() {
       )}
 
       {view === "compliance" && canManage ? (
-        <div className="overflow-x-auto rounded-2xl border border-mist-200 bg-surface">
+        <div className="md:overflow-x-auto md:rounded-2xl md:border md:border-mist-200 md:bg-surface">
           {!compliance ? (
-            <p className="p-6 text-sm text-ink-500">Loading…</p>
+            <p className="rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500 md:rounded-none md:border-0">Loading…</p>
           ) : compliance.required_materials === 0 ? (
-            <p className="p-6 text-sm text-ink-500">No material is marked “must acknowledge” yet.</p>
+            <p className="rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500 md:rounded-none md:border-0">No material is marked “must acknowledge” yet.</p>
           ) : (
-            <table className="w-full min-w-[640px] text-left text-sm">
+            <>
+            <ul className="grid gap-3 md:hidden">
+              {[...compliance.people].sort((a, b) => a.percent - b.percent).map((p) => (
+                <li key={p.user_id} className="rounded-2xl border border-mist-200 bg-surface p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold" style={{ color: "var(--color-ink-900)" }}>{p.username}</p>
+                      <p className="text-xs text-ink-500">{roleLabel(p.role)}</p>
+                    </div>
+                    <span className="tabular shrink-0 text-xs font-semibold text-ink-700">{p.acknowledged}/{p.required_total}</span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-mist-200">
+                    <div className="h-full rounded-full" style={{ width: `${p.percent}%`, backgroundColor: p.percent === 100 ? "#16A34A" : "var(--color-ember-500, #F97316)" }} />
+                  </div>
+                  <p className="mt-2 text-xs text-ink-500">
+                    <span className="font-medium text-ink-700">Still to do: </span>
+                    {p.pending_titles.length ? p.pending_titles.join(", ") : "-"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <table className="hidden w-full min-w-[640px] text-left text-sm md:table">
               <thead className="text-xs text-ink-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">Person</th>
@@ -217,11 +265,12 @@ export default function AdminTraining() {
                 ))}
               </tbody>
             </table>
+            </>
           )}
         </div>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div className="mb-4 hidden flex-wrap items-center gap-2 md:flex">
             <button onClick={() => setCategory("")} className={`rounded-full px-3 py-1 text-xs font-semibold ${category === "" ? "text-white" : "border border-mist-200 bg-surface text-ink-700"}`} style={category === "" ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
               All ({total})
             </button>
@@ -231,12 +280,24 @@ export default function AdminTraining() {
               </button>
             ))}
           </div>
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <div className="relative w-full sm:w-72">
+          <div className="mb-4 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-3">
+            <div className="relative col-span-2 w-full md:w-72">
               <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
               <input type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Search materials…" className="w-full rounded-xl border border-mist-200 bg-surface py-2 pl-9 pr-3 text-sm text-ink-700 focus:outline-none" />
             </div>
-            <label className="flex items-center gap-1.5 text-sm text-ink-700">
+            {/* Phones: the category chips become a dropdown (the chip row stays on tablets and up). */}
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Filter by category"
+              className="col-span-2 w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none md:hidden"
+            >
+              <option value="">All categories ({total})</option>
+              {Object.entries(categories).map(([key, label]) => (
+                <option key={key} value={key}>{label} ({data?.counts[key] ?? 0})</option>
+              ))}
+            </select>
+            <label className="col-span-2 flex items-center gap-1.5 py-1 text-sm text-ink-700 md:col-span-1 md:py-0">
               <input type="checkbox" checked={pendingOnly} onChange={(e) => setPendingOnly(e.target.checked)} /> Still to acknowledge
             </label>
           </div>
@@ -284,13 +345,13 @@ export default function AdminTraining() {
                       <button onClick={() => open(m, true)} disabled={busyId === m.id} title="Download" className="rounded-xl border border-mist-200 p-1.5 text-ink-700 hover:bg-mist-50 disabled:opacity-50"><Download size={14} /></button>
                     )}
                     {m.requires_ack && !m.acknowledged && (
-                      <button onClick={() => acknowledge(m)} disabled={busyId === m.id} className="flex items-center gap-1.5 rounded-xl border border-green-600 px-3 py-1.5 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50">
+                      <button onClick={() => acknowledge(m)} disabled={busyId === m.id} className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-green-600 px-3 py-2 text-sm font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50 sm:w-auto sm:py-1.5">
                         <CheckCircle2 size={13} /> I have read and understood
                       </button>
                     )}
                     {m.requires_ack && m.acknowledged && <span className="text-xs text-ink-500">Acknowledged {fmtDate(m.acknowledged_at)}</span>}
                     {canManage && (
-                      <span className="ml-auto flex items-center gap-1">
+                      <span className="flex w-full items-center justify-end gap-1 border-t border-mist-100 pt-2 sm:ml-auto sm:w-auto sm:border-0 sm:pt-0">
                         {m.requires_ack && <button onClick={() => setAckFor(m)} title="Who has acknowledged" className="rounded-lg p-1.5 text-ink-500 hover:bg-mist-100"><Users size={14} /></button>}
                         <button onClick={() => setEditing(m)} title="Edit" className="rounded-lg p-1.5 text-ink-500 hover:bg-mist-100"><Pencil size={14} /></button>
                         <button onClick={() => togglePublished(m)} title={m.is_published ? "Unpublish (make a draft)" : "Publish"} className="rounded-lg px-1.5 py-1 text-xs font-semibold text-ink-500 hover:bg-mist-100">{m.is_published ? "Unpublish" : "Publish"}</button>
@@ -302,6 +363,9 @@ export default function AdminTraining() {
               ))}
             </ul>
           )}
+        </>
+      )}
+
         </>
       )}
 

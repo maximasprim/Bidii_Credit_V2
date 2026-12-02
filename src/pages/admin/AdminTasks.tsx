@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, Loader2, Phone, Plus, Search, Trash2, X } from "lucide-react";
 import { adminDelete, adminGet, adminPatch, adminPost, getCurrentAdminRole } from "../../lib/adminApi";
@@ -62,16 +62,20 @@ function telHref(raw: string): string {
   return `tel:${d}`;
 }
 
-function ProgressBar({ value }: { value: number }) {
+function ProgressBar({ value, wide }: { value: number; wide?: boolean }) {
   return (
     <div className="flex items-center gap-2">
-      <div className="h-2 w-24 overflow-hidden rounded-full bg-mist-200">
+      <div className={`h-2 overflow-hidden rounded-full bg-mist-200 ${wide ? "flex-1" : "w-24"}`}>
         <div className="h-full rounded-full" style={{ width: `${value}%`, backgroundColor: value >= 100 ? "#16A34A" : "var(--color-ember-500, #F97316)" }} />
       </div>
       <span className="tabular text-xs text-ink-500">{value}%</span>
     </div>
   );
 }
+
+// Shared look for "loading / nothing here" messages: a bordered box on phones (where the list is cards),
+// plain inside the bordered table container on large screens.
+const MSG = "rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500 lg:rounded-none lg:border-0";
 
 type Tab = "mine" | "assignments" | "created" | "all" | "workload";
 
@@ -96,6 +100,8 @@ export default function AdminTasks() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [booted, setBooted] = useState(false); // false until the first load finishes, so the page appears all at once
+  const summaryKeyRef = useRef("");
 
   const [showCreate, setShowCreate] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -118,25 +124,23 @@ export default function AdminTasks() {
   }, [isAdmin]);
 
   const summaryScope = tab === "all" || tab === "workload" ? "all" : tab === "created" ? "created" : "mine";
-  useEffect(() => {
-    let live = true;
-    adminGet<Summary>(`/api/admin/tasks/summary?scope=${summaryScope}`)
-      .then((r) => live && setSummary(r))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [summaryScope, reloadTick]);
-
+  // The stat cards and the list/table are fetched together and applied in ONE state update, so the page
+  // never shows one before the other. (The summary only depends on the tab's scope, so it's re-fetched
+  // only when that scope changes or after an edit - not on every filter or page change.)
   useEffect(() => {
     let live = true;
     setLoading(true);
     setError(null);
-    let req: Promise<unknown>;
+    const summaryKey = `${summaryScope}:${reloadTick}`;
+    const summaryReq: Promise<Summary | null> =
+      summaryKeyRef.current === summaryKey
+        ? Promise.resolve(null)
+        : adminGet<Summary>(`/api/admin/tasks/summary?scope=${summaryScope}`).catch(() => null);
+    let mainReq: Promise<() => void>;
     if (tab === "workload") {
-      req = adminGet<Workload>("/api/admin/tasks/workload").then((r) => live && setWorkload(r));
+      mainReq = adminGet<Workload>("/api/admin/tasks/workload").then((r) => () => setWorkload(r));
     } else if (tab === "assignments") {
-      req = adminGet<{ total: number; items: Assignment[] }>("/api/admin/tasks/assignments").then((r) => live && setAssignments(r));
+      mainReq = adminGet<{ total: number; items: Assignment[] }>("/api/admin/tasks/assignments").then((r) => () => setAssignments(r));
     } else {
       const qs = new URLSearchParams({ scope: tab, page: String(page), page_size: "15" });
       if (statusFilter) qs.set("status", statusFilter);
@@ -145,19 +149,32 @@ export default function AdminTasks() {
       if (assigneeFilter && tab === "all") qs.set("assignee", assigneeFilter);
       if (overdueOnly) qs.set("overdue", "true");
       if (search) qs.set("q", search);
-      req = adminGet<{ items: Task[]; meta: PageMeta }>(`/api/admin/tasks?${qs}`).then((r) => {
-        if (!live) return;
+      mainReq = adminGet<{ items: Task[]; meta: PageMeta }>(`/api/admin/tasks?${qs}`).then((r) => () => {
         setItems(r.items);
         setMeta(r.meta);
       });
     }
-    req
-      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load tasks."))
-      .finally(() => live && setLoading(false));
+    Promise.all([mainReq, summaryReq])
+      .then(([apply, sum]) => {
+        if (!live) return;
+        apply();
+        if (sum) {
+          setSummary(sum);
+          summaryKeyRef.current = summaryKey;
+        }
+        setLoading(false);
+        setBooted(true);
+      })
+      .catch((e) => {
+        if (!live) return;
+        setError(e instanceof Error ? e.message : "Couldn't load tasks.");
+        setLoading(false);
+        setBooted(true);
+      });
     return () => {
       live = false;
     };
-  }, [tab, page, statusFilter, priorityFilter, areaFilter, assigneeFilter, overdueOnly, search, reloadTick]);
+  }, [tab, page, statusFilter, priorityFilter, areaFilter, assigneeFilter, overdueOnly, search, reloadTick, summaryScope]);
 
   const tabs: { key: Tab; label: string; adminOnly?: boolean }[] = [
     { key: "mine", label: "My tasks" },
@@ -167,37 +184,60 @@ export default function AdminTasks() {
     { key: "workload", label: "Team workload", adminOnly: true },
   ];
   const showFilters = tab !== "workload" && tab !== "assignments";
-  const sel = "rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
+  const sel = "w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto";
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {tabs
-          .filter((t) => !t.adminOnly || isAdmin)
-          .map((t) => (
-            <button
-              key={t.key}
-              onClick={() => {
-                setTab(t.key);
-                setPage(1);
-              }}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t.key ? "text-white" : "border border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`}
-              style={tab === t.key ? { backgroundColor: "var(--color-navy-950)" } : undefined}
-            >
-              {t.label}
-            </button>
-          ))}
+      <div className="mb-5 flex items-center gap-2 md:flex-wrap">
+        {/* Phones: the tabs collapse into one dropdown that shares a row with "New task". */}
+        <select
+          value={tab}
+          onChange={(e) => {
+            setTab(e.target.value as Tab);
+            setPage(1);
+          }}
+          aria-label="Choose tasks view"
+          className="min-w-0 flex-1 rounded-xl border border-mist-200 bg-surface px-3 py-2.5 text-sm font-semibold text-ink-900 focus:outline-none md:hidden"
+        >
+          {tabs
+            .filter((t) => !t.adminOnly || isAdmin)
+            .map((t) => (
+              <option key={t.key} value={t.key}>{t.label}</option>
+            ))}
+        </select>
+        {/* Tablets and up: the original tab pills. */}
+        <div className="hidden md:contents">
+          {tabs
+            .filter((t) => !t.adminOnly || isAdmin)
+            .map((t) => (
+              <button
+                key={t.key}
+                onClick={() => {
+                  setTab(t.key);
+                  setPage(1);
+                }}
+                className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t.key ? "text-white" : "border border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`}
+                style={tab === t.key ? { backgroundColor: "var(--color-navy-950)" } : undefined}
+              >
+                {t.label}
+              </button>
+            ))}
+        </div>
         <button
           onClick={() => setShowCreate(true)}
-          className="ml-auto flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold text-white"
+          className="flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white md:ml-auto md:py-2"
           style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}
         >
           <Plus size={14} /> New task
         </button>
       </div>
 
+      {!booted ? (
+        <p className={MSG}>Loading…</p>
+      ) : (
+        <>
       {summary && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
           {[
             { k: "Open tasks", v: summary.tasks.open },
             { k: "Overdue", v: summary.tasks.overdue, warn: summary.tasks.overdue > 0 },
@@ -238,8 +278,8 @@ export default function AdminTasks() {
       )}
 
       {showFilters && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-64">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="relative col-span-2 w-full sm:w-64">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
             <input
               type="search"
@@ -258,17 +298,17 @@ export default function AdminTasks() {
             <option value="">All priorities</option>
             {PRIORITIES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </select>
-          <select className={sel} value={areaFilter} onChange={(e) => { setAreaFilter(e.target.value); setPage(1); }}>
+          <select className={`${sel} ${tab === "all" ? "" : "col-span-2 sm:col-span-1"}`} value={areaFilter} onChange={(e) => { setAreaFilter(e.target.value); setPage(1); }}>
             <option value="">All areas</option>
             {AREAS.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </select>
           {tab === "all" && (
-            <select className={`${sel} max-w-[12rem]`} value={assigneeFilter} onChange={(e) => { setAssigneeFilter(e.target.value); setPage(1); }}>
+            <select className={`${sel} sm:max-w-[12rem]`} value={assigneeFilter} onChange={(e) => { setAssigneeFilter(e.target.value); setPage(1); }}>
               <option value="">Everyone</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
             </select>
           )}
-          <label className="flex items-center gap-1.5 text-sm text-ink-700">
+          <label className="col-span-2 flex items-center gap-1.5 py-1 text-sm text-ink-700 sm:col-span-1 sm:py-0">
             <input type="checkbox" checked={overdueOnly} onChange={(e) => { setOverdueOnly(e.target.checked); setPage(1); }} />
             Overdue only
           </label>
@@ -281,12 +321,51 @@ export default function AdminTasks() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-mist-200 bg-surface">
+      <div className="lg:overflow-x-auto lg:rounded-2xl lg:border lg:border-mist-200 lg:bg-surface">
         {loading ? (
-          <p className="p-6 text-sm text-ink-500">Loading…</p>
+          <p className={MSG}>Loading…</p>
         ) : tab === "workload" ? (
           workload && (
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <>
+            <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+              {workload.people.map((p) => (
+                <li key={p.user_id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAssigneeFilter(p.user_id);
+                      setStatusFilter("open");
+                      setTab("all");
+                      setPage(1);
+                    }}
+                    className="block w-full rounded-2xl border border-mist-200 bg-surface p-4 text-left hover:bg-mist-50"
+                  >
+                    <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{p.username}</p>
+                    <p className="text-xs text-ink-500">{label(p.role)}</p>
+                    <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+                      {[
+                        { k: "Open", v: p.open_tasks },
+                        { k: "In progress", v: p.in_progress },
+                        { k: "Blocked", v: p.blocked },
+                        { k: "Overdue", v: p.overdue, warn: p.overdue > 0 },
+                        { k: "Done", v: p.done },
+                        { k: "Open loans", v: p.open_loan_applications },
+                      ].map((c) => (
+                        <div key={c.k} className="rounded-xl bg-mist-50 px-2 py-2">
+                          <dd className="tabular text-base font-semibold" style={{ color: c.warn ? "#DC2626" : "var(--color-ink-900)" }}>{c.v}</dd>
+                          <dt className="text-[11px] text-ink-500">{c.k}</dt>
+                        </div>
+                      ))}
+                    </dl>
+                    <div className="mt-3"><ProgressBar value={p.average_progress} wide /></div>
+                  </button>
+                </li>
+              ))}
+              <li className="px-1 text-sm text-ink-500 md:col-span-2">
+                Unassigned open tasks: <b>{workload.unassigned_open_tasks}</b>
+              </li>
+            </ul>
+            <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
               <thead className="text-xs text-ink-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">Person</th>
@@ -332,12 +411,42 @@ export default function AdminTasks() {
                 </tr>
               </tbody>
             </table>
+          </>
           )
         ) : tab === "assignments" ? (
           !assignments || assignments.items.length === 0 ? (
-            <p className="p-6 text-sm text-ink-500">No open loan applications are assigned to you.</p>
+            <p className={MSG}>No open loan applications are assigned to you.</p>
           ) : (
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <>
+            <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+              {assignments.items.map((a) => (
+                <li key={a.id} className="rounded-2xl border border-mist-200 bg-surface p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold" style={{ color: "var(--color-ink-900)" }}>{a.full_name}</p>
+                      <p className="mt-0.5 text-[11px] text-ink-500">{fmtDate(a.created_at)}</p>
+                    </div>
+                    <StatusBadge status={a.status} label={label(a.status)} />
+                  </div>
+                  <div className="mt-3 flex items-start justify-between gap-3 rounded-xl bg-mist-50 px-3 py-2.5">
+                    <p className="tabular text-base font-semibold" style={{ color: "var(--color-ink-900)" }}>KSh {Number(a.amount).toLocaleString()}</p>
+                    <div className="text-right">
+                      <p className="text-sm">{a.product_name}</p>
+                      <p className="text-xs text-ink-500">{a.tier_label}</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <a href={telHref(a.phone)} className="flex items-center justify-center gap-1.5 rounded-lg bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 hover:bg-green-100">
+                      <Phone size={14} /> Call
+                    </a>
+                    <Link to={a.link_path} className="flex items-center justify-center rounded-lg border border-mist-200 bg-surface px-3 py-2 text-sm font-semibold text-ember-600 hover:bg-mist-50">
+                      Open
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <table className="hidden w-full min-w-[720px] text-left text-sm lg:table">
               <thead className="text-xs text-ink-500">
                 <tr>
                   <th className="px-4 py-3 font-medium">Applicant</th>
@@ -366,11 +475,41 @@ export default function AdminTasks() {
                 ))}
               </tbody>
             </table>
+          </>
           )
         ) : items.length === 0 ? (
-          <p className="p-6 text-sm text-ink-500">{search ? `No tasks match “${search}”.` : "No tasks here yet."}</p>
+          <p className={MSG}>{search ? `No tasks match “${search}”.` : "No tasks here yet."}</p>
         ) : (
-          <table className="w-full min-w-[820px] text-left text-sm">
+          <>
+          <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
+            {items.map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => setOpenId(t.id)}
+                  className="block w-full rounded-2xl border border-mist-200 bg-surface p-4 text-left hover:bg-mist-50"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="break-words font-semibold" style={{ color: "var(--color-ink-900)" }}>{t.title}</p>
+                    <StatusBadge status={t.status} label={label(t.status)} />
+                  </div>
+                  <p className="mt-1 text-xs text-ink-500">
+                    {label(t.area)}
+                    {t.auto && <span className="ml-2 rounded-full bg-mist-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-500">Auto</span>}
+                  </p>
+                  <div className="mt-3"><ProgressBar value={t.progress} wide /></div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                    <span className="font-semibold" style={{ color: PRIORITY_COLOR[t.priority] }}>{label(t.priority)} priority</span>
+                    <span style={{ color: t.is_overdue ? "#DC2626" : undefined }} className={t.is_overdue ? "font-semibold" : "text-ink-500"}>
+                      Due {fmtDate(t.due_date)}{t.is_overdue ? " · overdue" : ""}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs text-ink-500">{t.assigned_to_name ? `Assigned to ${t.assigned_to_name}` : "Unassigned"}</p>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
             <thead className="text-xs text-ink-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Task</th>
@@ -404,9 +543,12 @@ export default function AdminTasks() {
               ))}
             </tbody>
           </table>
+          </>
         )}
       </div>
       {showFilters && meta && <Pagination meta={meta} onPageChange={setPage} />}
+        </>
+      )}
 
       {showCreate && (
         <CreateModal
@@ -440,7 +582,7 @@ function CreateModal({ isAdmin, users, onClose, onCreated }: { isAdmin: boolean;
   const [due, setDue] = useState("");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const field = "w-full rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
+  const field = "w-full rounded-xl border border-mist-200 bg-surface px-3 py-2 text-base text-ink-700 focus:outline-none sm:text-sm";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -464,7 +606,7 @@ function CreateModal({ isAdmin, users, onClose, onCreated }: { isAdmin: boolean;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="w-full max-w-lg space-y-3 rounded-2xl bg-surface p-5">
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl bg-surface p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold" style={{ color: "var(--color-ink-900)" }}>New task</h2>
           <button type="button" onClick={onClose} aria-label="Close"><X size={16} /></button>
@@ -550,12 +692,13 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
     }
   }
 
-  const field = "rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
+  const field = "rounded-xl border border-mist-200 bg-surface px-3 py-2 text-base text-ink-700 focus:outline-none sm:text-sm";
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="h-full w-full max-w-md overflow-y-auto bg-surface p-5">
-        <div className="mb-4 flex items-start justify-between gap-3">
+        {/* sticky so the close button stays reachable while scrolling a long activity list */}
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-4 flex items-start justify-between gap-3 bg-surface px-5 pb-3 pt-5">
           <h2 className="text-base font-bold" style={{ color: "var(--color-ink-900)" }}>{task?.title ?? "Task"}</h2>
           <button onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>

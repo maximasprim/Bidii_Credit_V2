@@ -199,7 +199,7 @@ export default function AdminLayout() {
             onClick={logout}
             className="flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20"
           >
-            <LogOut size={14} />
+            <LogOut color="red" size={14} />
             <span className="hidden sm:inline">Log out</span>
           </button>
         </div>
@@ -222,7 +222,28 @@ export default function AdminLayout() {
           style={{ backgroundColor: "var(--color-surface)" }}
         >
           <div className="mb-3 flex items-center justify-between px-2 lg:hidden">
-            <span className="text-xs font-semibold uppercase tracking-wide text-ink-500">Menu</span>
+            {/* <span className="text-xs font-semibold uppercase tracking-wide text-ink-500">Menu</span> */}
+            <div className="relative flex items-center justify-center">
+              {/* Bright soft glow */}
+              <div
+                className="absolute rounded-full pointer-events-none"
+                style={{
+                  width: "200px",
+                  height: "85px",
+                  background:
+                    "radial-gradient(circle, rgba(251, 125, 83, 0.95) 0%, rgba(223, 177, 131, 0.42) 20%, rgba(248, 150, 52, 0.10) 50%, transparent 70%)",
+                  filter: "blur(12px)",
+                  zIndex: 0,
+                }}
+              />
+
+              {/* Logo */}
+              <img
+                src={logo}
+                alt="Bidii Credit"
+                className="relative z-10 h-12 w-auto object-contain"
+              />
+            </div>
             <button
               onClick={() => setSidebarOpen(false)}
               aria-label="Close menu"
