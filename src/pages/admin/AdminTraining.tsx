@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Download, ExternalLink, FileText, Film, Link2, Loader2, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { adminDelete, adminGet, adminPatch, adminPost, adminPostForm, getCurrentAdminRole } from "../../lib/adminApi";
-import { ADMIN_ROLES, roleLabel } from "../../lib/roleAccess";
+import { roleLabel } from "../../lib/roleAccess";
+import { useRoleCatalog } from "../../lib/roleCatalog";
 
 type Material = {
   id: string;
@@ -387,6 +388,12 @@ export default function AdminTraining() {
 }
 
 function MaterialModal({ material, categories, onClose, onSaved }: { material: Material | null; categories: Record<string, string>; onClose: () => void; onSaved: () => void }) {
+  // Audience choices: every dashboard role except Admin (built-in and custom), plus Staff, which is always offered here.
+  const { roles: roleCatalog } = useRoleCatalog();
+  const audienceRoles = [
+    ...roleCatalog.filter((r) => r.key !== "admin").map((r) => ({ value: r.key, label: r.label })),
+    ...(roleCatalog.some((r) => r.key === "staff") ? [] : [{ value: "staff", label: "Staff (own performance only)" }]),
+  ];
   const isNew = material === null;
   const [title, setTitle] = useState(material?.title ?? "");
   const [description, setDescription] = useState(material?.description ?? "");
@@ -476,7 +483,7 @@ function MaterialModal({ material, categories, onClose, onSaved }: { material: M
         <div>
           <p className="mb-1 text-xs font-semibold text-ink-500">Who is it for? (leave all unticked for everyone)</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {[...ADMIN_ROLES.filter((r) => r.value !== "admin"), { value: "staff", label: "Staff (own performance only)" }].map((r) => (
+            {audienceRoles.map((r) => (
               <label key={r.value} className="flex items-center gap-1.5 text-sm text-ink-700">
                 <input type="checkbox" checked={roles.includes(r.value)} onChange={() => toggleRole(r.value)} /> {r.label}
               </label>

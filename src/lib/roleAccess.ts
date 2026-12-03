@@ -51,9 +51,17 @@ export const ADMIN_ROLES: { value: AdminRole; label: string }[] = [
 /** Offered in the user forms only while the Staff Performance module is on (the backend then lists its menus). */
 export const PERFORMANCE_ROLE_OPTION: { value: AdminRole; label: string } = { value: "staff", label: "Staff (own performance only)" };
 
+/** Display names of CUSTOM roles (created on Roles & Permissions). Filled by lib/roleCatalog.ts once the role list is fetched. */
+const customRoleLabels = new Map<string, string>();
+
+export function registerRoleLabels(items: { key: string; label: string; is_custom: boolean }[]): void {
+  customRoleLabels.clear();
+  for (const item of items) if (item.is_custom) customRoleLabels.set(item.key, item.label);
+}
+
 export function roleLabel(role: string): string {
   if (role === PERFORMANCE_ROLE_OPTION.value) return PERFORMANCE_ROLE_OPTION.label;
-  return ADMIN_ROLES.find((r) => r.value === role)?.label ?? role;
+  return ADMIN_ROLES.find((r) => r.value === role)?.label ?? customRoleLabels.get(role) ?? role;
 }
 
 /** path -> label, same list (and order) as the backend's MENU_REGISTRY. Used

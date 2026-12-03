@@ -1,3 +1,4 @@
+import { clearRoleCatalog } from "./roleCatalog";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import {
   adminLogin,
@@ -85,6 +86,7 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   function logout() {
     clearAdminToken();
+    clearRoleCatalog(); // the next person to sign in must not briefly see this session's custom roles
     setIsAuthenticated(false);
     setRole(null);
     setAllowedMenus(null);

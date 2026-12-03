@@ -4,21 +4,27 @@ import { adminGet, adminPost, adminPatch, adminDelete, getCurrentAdminId } from 
 import { usePageMeta } from "../../lib/usePageMeta";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
 import StatusBadge from "../../components/admin/StatusBadge";
-import { ADMIN_ROLES, PERFORMANCE_ROLE_OPTION, roleLabel, type AdminRole } from "../../lib/roleAccess";
+import { roleLabel } from "../../lib/roleAccess";
+import { useRoleCatalog } from "../../lib/roleCatalog";
 import { getAllBranches } from "../../lib/branchesApi";
 import type { Branch } from "../../lib/useBranches";
-import type { StaffProfile } from "../../lib/performanceApi";
+import { getPerformanceRoles as listJobRoles, type PerformanceRole, type StaffProfile } from "../../lib/performanceApi";
 import { nameHint, unlinkedNames } from "../../lib/loginNameMatch";
 
 type AdminUser = {
   id: string;
   username: string;
-  role: AdminRole;
+  role: string;
   email: string | null;
   is_active: boolean;
   branch_id: string | null;
   managed_branch_ids: string[] | null;
   created_at: string;
+  // Filled by the list endpoint: the role's display name, the person's job role (Staff Performance) and the dashboard role it suggests.
+  role_label?: string | null;
+  job_role_name?: string | null;
+  suggested_role?: string | null;
+  suggested_role_label?: string | null;
 };
 
 function fmtDate(iso: string) {
@@ -27,8 +33,15 @@ function fmtDate(iso: string) {
 
 export default function AdminUsers() {
   const { allowedMenus } = useAdminAuth();
-  // The "Staff" role exists only while the Staff Performance module is on (the backend then returns its menus).
-  const roleOptions = allowedMenus?.includes("/admin/my-performance") ? [...ADMIN_ROLES, PERFORMANCE_ROLE_OPTION] : ADMIN_ROLES;
+  // Built-in roles first, then any custom ones created on Roles & Permissions. The "Staff" role is listed by the backend only
+  // while the Staff Performance module is on. Before the list arrives the dropdown shows the built-in roles, as it always did.
+  const { roles: roleCatalog } = useRoleCatalog();
+  const roleOptions = roleCatalog.map((r) => ({ value: r.key, label: r.label }));
+  const performanceOn = !!allowedMenus?.includes("/admin/my-performance");
+  // A custom role that may see its own branch's loans needs a branch on the login, like a loan officer.
+  const needsBranch = (role: string) => role === "loan_officer" || roleCatalog.find((r) => r.key === role)?.loan_view === "own_branch";
+  const [jobRoles, setJobRoles] = useState<PerformanceRole[]>([]);
+  const [newJobRoleId, setNewJobRoleId] = useState("");
   usePageMeta("Admin Users");
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [listError, setListError] = useState<string | null>(null);
@@ -42,7 +55,7 @@ export default function AdminUsers() {
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
-  const [newRole, setNewRole] = useState<AdminRole>("admin");
+  const [newRole, setNewRole] = useState<string>("admin");
   const [newBranchId, setNewBranchId] = useState("");
   const [newManagedBranchIds, setNewManagedBranchIds] = useState<string[]>([]);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -57,11 +70,18 @@ export default function AdminUsers() {
   const [editEmail, setEditEmail] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [showEditPassword, setShowEditPassword] = useState(false);
-  const [editRole, setEditRole] = useState<AdminRole>("admin");
+  const [editRole, setEditRole] = useState<string>("admin");
   const [editBranchId, setEditBranchId] = useState("");
   const [editManagedBranchIds, setEditManagedBranchIds] = useState<string[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  useEffect(() => {
+    if (!performanceOn) return;
+    listJobRoles(false)
+      .then((d) => setJobRoles(d.items.filter((r) => r.is_active)))
+      .catch(() => {}); // optional extra: the form still works without the job role list
+  }, [performanceOn]);
 
   useEffect(() => {
     getAllBranches()
@@ -116,7 +136,8 @@ export default function AdminUsers() {
         email: newEmail || null,
         password: newPassword,
         role: newRole,
-        branch_id: newRole === "loan_officer" ? newBranchId || null : null,
+        ...(newJobRoleId ? { performance_role_id: newJobRoleId } : {}),
+        branch_id: needsBranch(newRole) ? newBranchId || null : null,
         managed_branch_ids: newRole === "branch_office_admin" ? newManagedBranchIds : null,
       });
       setNewFullName("");
@@ -124,6 +145,7 @@ export default function AdminUsers() {
       setNewEmail("");
       setNewPassword("");
       setNewRole("admin");
+      setNewJobRoleId("");
       setNewBranchId("");
       setNewManagedBranchIds([]);
       reload();
@@ -156,7 +178,7 @@ export default function AdminUsers() {
     try {
       const body: Record<string, unknown> = { username: editUsername,email: editEmail || null, role: editRole };
       if (editPassword) body.password = editPassword;
-      if (editRole === "loan_officer") body.branch_id = editBranchId || null;
+      if (needsBranch(editRole)) body.branch_id = editBranchId || null;
       if (editRole === "branch_office_admin") body.managed_branch_ids = editManagedBranchIds;
       await adminPatch(`/api/admin/users/${id}`, body);
       setEditingId(null);
@@ -299,19 +321,46 @@ export default function AdminUsers() {
               </button>
             </div>
           </div>
+          {performanceOn && jobRoles.length > 0 && (
+            <div className="min-w-[200px]">
+              <label htmlFor="new-job-role" className="mb-1.5 block text-sm text-ink-500">Job role <span className="text-ink-400">(optional)</span></label>
+              <select
+                id="new-job-role"
+                value={newJobRoleId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setNewJobRoleId(id);
+                  const job = jobRoles.find((r) => r.id === id);
+                  // Start the login with the access that job suggests; a job with no suggestion makes you choose rather than defaulting to Admin.
+                  if (job) setNewRole(job.default_access_role && roleOptions.some((o) => o.value === job.default_access_role) ? job.default_access_role : "");
+                }}
+                className="w-full rounded-xl border border-mist-200 px-4 py-2.5 text-sm focus:outline-none"
+              >
+                <option value="">No job role yet</option>
+                {jobRoles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="min-w-[160px]">
             <label className="mb-1.5 block text-sm text-ink-500">Role</label>
             <select
               value={newRole}
-              onChange={(e) => setNewRole(e.target.value as AdminRole)}
+              onChange={(e) => setNewRole(e.target.value)}
+              required
               className="w-full rounded-xl border border-mist-200 px-4 py-2.5 text-sm focus:outline-none"
             >
+              {newRole === "" && <option value="" disabled>Choose a role…</option>}
               {roleOptions.map((r) => (
                 <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </select>
+            {newJobRoleId && newRole !== "" && newRole === jobRoles.find((r) => r.id === newJobRoleId)?.default_access_role && (
+              <p className="mt-1 text-xs text-ink-400">Suggested by the job role. You can change it.</p>
+            )}
           </div>
-          {newRole === "loan_officer" && (
+          {needsBranch(newRole) && (
             <div className="min-w-[160px]">
               <label className="mb-1.5 block text-sm text-ink-500">Home branch</label>
               <select
@@ -431,14 +480,14 @@ export default function AdminUsers() {
                             </div>
                             <select
                               value={editRole}
-                              onChange={(e) => setEditRole(e.target.value as AdminRole)}
+                              onChange={(e) => setEditRole(e.target.value)}
                               className="w-full rounded-lg border border-mist-200 px-3 py-1.5 text-sm focus:outline-none"
                             >
                               {roleOptions.map((r) => (
                                 <option key={r.value} value={r.value}>{r.label}</option>
                               ))}
                             </select>
-                            {editRole === "loan_officer" && (
+                            {needsBranch(editRole) && (
                               <select
                                 value={editBranchId}
                                 onChange={(e) => setEditBranchId(e.target.value)}
@@ -489,7 +538,15 @@ export default function AdminUsers() {
                             {u.username}
                             {isSelf && <span className="ml-2 text-xs font-normal text-ink-500">(you)</span>}
                           </td>
-                          <td className="px-3 py-2.5 text-ink-500">{roleLabel(u.role)}</td>
+                          <td className="px-3 py-2.5 text-ink-500">
+                            {u.role_label ?? roleLabel(u.role)}
+                            {u.job_role_name && <span className="block text-xs text-ink-400">Job: {u.job_role_name}</span>}
+                            {u.suggested_role && u.suggested_role !== u.role && (
+                              <span className="block text-xs text-amber-600" title="This person's job role suggests a different dashboard role. Edit the login to change it.">
+                                Job suggests: {u.suggested_role_label ?? roleLabel(u.suggested_role)}
+                              </span>
+                            )}
+                          </td>
                           <td className="px-3 py-2.5">
                             <StatusBadge status={u.is_active ? "active" : "inactive"} />
                           </td>

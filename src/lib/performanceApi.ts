@@ -38,6 +38,9 @@ export type PerformanceRole = {
   is_active: boolean;
   is_system: boolean;
   config_overrides: Partial<PerformanceConfig> | null;
+  /** Dashboard role a NEW login for this job starts with (a suggestion only). */
+  default_access_role?: string | null;
+  default_access_role_label?: string | null;
   staff_count: number;
   current_version: number | null;
   kpi_count: number;
@@ -145,11 +148,11 @@ export const savePerformanceConfig = (config: PerformanceConfig) =>
 
 export const getPerformanceRoles = (includeInactive = false) =>
   adminGet<{ items: PerformanceRole[] }>(`${BASE}/roles?include_inactive=${includeInactive}`);
-export const createPerformanceRole = (payload: { name: string; kind: RoleKind; department?: string | null; description?: string | null }) =>
+export const createPerformanceRole = (payload: { name: string; kind: RoleKind; department?: string | null; description?: string | null; default_access_role?: string | null }) =>
   adminPost<{ data: PerformanceRole }>(`${BASE}/roles`, payload);
 export const updatePerformanceRole = (
   id: string,
-  payload: Partial<Pick<PerformanceRole, "name" | "description" | "department" | "kind" | "is_active">>,
+  payload: Partial<Pick<PerformanceRole, "name" | "description" | "department" | "kind" | "is_active" | "default_access_role">>,
 ) => adminPatch<{ data: PerformanceRole }>(`${BASE}/roles/${id}`, payload);
 export const deletePerformanceRole = (id: string) => adminDelete<unknown>(`${BASE}/roles/${id}`);
 

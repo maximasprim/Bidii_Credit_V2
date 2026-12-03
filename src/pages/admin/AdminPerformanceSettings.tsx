@@ -15,6 +15,7 @@ import { usePageMeta } from "../../lib/usePageMeta";
 import { Link } from "react-router-dom";
 import RatingScaleEditor from "../../components/admin/RatingScaleEditor";
 import { usePerformanceCapabilities } from "../../lib/usePerformanceCapabilities";
+import { useRoleCatalog } from "../../lib/roleCatalog";
 
 const input = "rounded-lg border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
 const card = "rounded-2xl border border-mist-200 bg-surface p-5";
@@ -26,6 +27,10 @@ const KIND_LABEL: Record<RoleKind, string> = {
 
 export default function AdminPerformanceSettings() {
   usePageMeta("Performance Settings");
+  // Dashboard roles a job role may suggest for new logins (never Admin).
+  const { roles: accessRoles } = useRoleCatalog();
+  const suggestableRoles = accessRoles.filter((r) => r.key !== "admin");
+  const [newAccessRole, setNewAccessRole] = useState("");
   const { can, ready } = usePerformanceCapabilities();
   const canConfig = can("settings.edit");
   const canRoles = can("roles.edit");
@@ -94,12 +99,22 @@ export default function AdminPerformanceSettings() {
     e.preventDefault();
     if (newName.trim().length < 2) return;
     try {
-      await createPerformanceRole({ name: newName.trim(), kind: newKind, department: newDept.trim() || null });
+      await createPerformanceRole({ name: newName.trim(), kind: newKind, department: newDept.trim() || null, default_access_role: newAccessRole || null });
       setNewName("");
+      setNewAccessRole("");
       setNewDept("");
       loadAll();
     } catch (err) {
       alert(err instanceof Error ? err.message : "Couldn't add role.");
+    }
+  }
+
+  async function setDefaultAccess(r: PerformanceRole, value: string) {
+    try {
+      await updatePerformanceRole(r.id, { default_access_role: value || null });
+      loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Couldn't update the default access role.");
     }
   }
 
@@ -205,6 +220,12 @@ export default function AdminPerformanceSettings() {
               <option key={k} value={k}>{KIND_LABEL[k]}</option>
             ))}
           </select>
+          <select className={input} value={newAccessRole} onChange={(e) => setNewAccessRole(e.target.value)} title="The dashboard role a new login for this job starts with">
+            <option value="">New logins start as: (choose each time)</option>
+            {suggestableRoles.map((a) => (
+              <option key={a.key} value={a.key}>New logins start as: {a.label}</option>
+            ))}
+          </select>
           <button className="flex items-center gap-1.5 rounded-full border border-mist-200 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-mist-50">
             <Plus size={13} /> Add role
           </button>
@@ -219,6 +240,23 @@ export default function AdminPerformanceSettings() {
                 <p className="text-xs text-ink-500">
                   {KIND_LABEL[r.kind]} · {r.department ?? "No department"} · {r.staff_count} staff · {r.configured ? `JD v${r.current_version}` : "Needs JD / KPIs"}
                 </p>
+                {canRoles ? (
+                  <label className="mt-1 flex items-center gap-1.5 text-xs text-ink-500">
+                    New logins start as
+                    <select
+                      className="rounded-md border border-mist-200 bg-surface px-1.5 py-0.5 text-xs text-ink-700 focus:outline-none"
+                      value={r.default_access_role ?? ""}
+                      onChange={(e) => setDefaultAccess(r, e.target.value)}
+                    >
+                      <option value="">(choose each time)</option>
+                      {suggestableRoles.map((a) => (
+                        <option key={a.key} value={a.key}>{a.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  r.default_access_role_label && <p className="mt-1 text-xs text-ink-500">New logins start as {r.default_access_role_label}</p>
+                )}
               </div>
               <div className="flex gap-2">
                 <Link to={`/admin/performance-settings/roles/${r.id}`} className="rounded-lg border border-mist-200 px-2.5 py-1.5 text-xs font-semibold text-ink-700">

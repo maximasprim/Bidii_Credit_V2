@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { AlertCircle, AlertTriangle, Lock, RotateCcw } from "lucide-react";
 import { getPermissionMatrix, resetPermissions, setPermission, type PermissionCapability, type PermissionMatrix } from "../../../lib/performancePermissionsApi";
 import { roleLabel } from "../../../lib/roleAccess";
+import { useRoleCatalog } from "../../../lib/roleCatalog";
 
 const labelOf = (role: string) => (role === "line_manager" ? "Line managers" : roleLabel(role));
 const errText = (e: unknown) => (e instanceof Error ? e.message : "That didn't work. Please try again.");
@@ -12,6 +13,7 @@ const errText = (e: unknown) => (e instanceof Error ? e.message : "That didn't w
  * everything. This sits under the menus table on Roles & Permissions and hides itself when the Staff Performance module is off.
  */
 export default function PerformancePermissionsMatrix({ initial }: { initial: PermissionMatrix }) {
+  useRoleCatalog(); // so custom roles' names show in the column headings
   // The page loads this together with the menus table and hands it over, so both appear at once.
   const [data, setData] = useState<PermissionMatrix>(initial);
   const [error, setError] = useState<string | null>(null);
