@@ -121,7 +121,7 @@ export default function AdminPerformanceAppraisalReview() {
     <>
       <label htmlFor={id} className="sr-only">{label}</label>
       <select id={id} className={`${input} ${flagged ? "border-amber-400 bg-amber-50" : ""}`} value={value} onChange={(e) => set(e.target.value)}>
-        <option value="">–</option>
+        <option value="">-</option>
         {RATINGS.map((r) => <option key={r} value={r}>{r}</option>)}
       </select>
     </>

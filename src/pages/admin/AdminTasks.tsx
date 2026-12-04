@@ -78,7 +78,7 @@ function ProgressBar({ value, wide }: { value: number; wide?: boolean }) {
 
 // Shared look for "loading / nothing here" messages: a bordered box on phones (where the list is cards),
 // plain inside the bordered table container on large screens.
-const MSG = "rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500 lg:rounded-none lg:border-0";
+const MSG = "rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500 lg:border-0";
 
 type Tab = "mine" | "assignments" | "created" | "all" | "workload" | "team" | "teamload";
 
@@ -227,7 +227,7 @@ export default function AdminTasks() {
   return (
     <div>
       {extrasReady && (
-      <div className="mb-5 flex items-center gap-2 md:flex-wrap">
+      <div className="mb-2 flex items-center gap-2 md:flex-wrap">
         {/* Phones: the tabs collapse into one dropdown that shares a row with "New task". */}
         <select
           value={tab}
@@ -273,7 +273,7 @@ export default function AdminTasks() {
       ) : (
         <>
       {summary && (
-        <div className="mb-5 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <div className="mb-2 grid grid-cols-2 gap-1 sm:gap-1 lg:grid-cols-4">
           {[
             { k: "Open tasks", v: summary.tasks.open },
             { k: "Overdue", v: summary.tasks.overdue, warn: summary.tasks.overdue > 0 },

@@ -118,7 +118,7 @@ function Leaderboard({ rows }: { rows: UnitRank[] }) {
         <thead><tr className="text-ink-500"><th scope="col" className="py-1 pr-2">#</th><th scope="col" className="py-1 pr-2">Branch</th><th scope="col" className="py-1 pr-2">Achievement</th><th scope="col" className="py-1 pr-2">Average score</th><th scope="col" className="py-1">People</th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.unit_id} className="border-t border-mist-100"><td className="py-1 pr-2">{i + 1}</td><td className="py-1 pr-2">{r.name}</td><td className="py-1 pr-2">{r.achievement_pct ?? "–"}%</td><td className="py-1 pr-2">{r.average_score ?? "–"}</td><td className="py-1">{r.people}{r.small_unit ? " (small unit: read with care)" : ""}</td></tr>
+            <tr key={r.unit_id} className="border-t border-mist-100"><td className="py-1 pr-2">{i + 1}</td><td className="py-1 pr-2">{r.name}</td><td className="py-1 pr-2">{r.achievement_pct ?? "-"}%</td><td className="py-1 pr-2">{r.average_score ?? "-"}</td><td className="py-1">{r.people}{r.small_unit ? " (small unit: read with care)" : ""}</td></tr>
           ))}
         </tbody>
       </table>
@@ -129,7 +129,7 @@ function Leaderboard({ rows }: { rows: UnitRank[] }) {
 function CalibrationView({ c }: { c: Calibration }) {
   return (
     <Section id="cal-h" title="Calibration across managers">
-      <p className="text-xs text-ink-500">{c.period} · company average {c.company_average ?? "–"}. {c.note}</p>
+      <p className="text-xs text-ink-500">{c.period} · company average {c.company_average ?? "-"}. {c.note}</p>
       {c.managers.length === 0 ? <p className="text-sm text-ink-600">No manager has three or more scored reports yet.</p> : (
         <table className="w-full text-left text-xs">
           <caption className="sr-only">Average team score by manager</caption>

@@ -288,7 +288,7 @@ function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPr
           </>
         )}
         {preview.reconciliation.company_branches_without_sheet.length > 0 && <p className="mt-2 text-xs text-ink-500">On the COMPANY sheet but with no branch sheet: {preview.reconciliation.company_branches_without_sheet.join(", ")}.</p>}
-        <p className="mt-4 text-xs text-ink-500">{preview.reconciliation.band_difference_count} branch-month(s) have hand-counted staff bands (JAN–OCT sheets) that differ from counts recomputed from amount and target. {preview.reconciliation.note}</p>
+        <p className="mt-4 text-xs text-ink-500">{preview.reconciliation.band_difference_count} branch-month(s) have hand-counted staff bands (JAN-OCT sheets) that differ from counts recomputed from amount and target. {preview.reconciliation.note}</p>
       </section>
 
       <section className={card}>

@@ -354,7 +354,7 @@ export default function AdminLoanTerms() {
                               <StatusBadge status={tier.is_active ? "active" : "inactive"} />
                             </div>
                             <p className="mt-1 text-xs text-ink-500">
-                              KES {tier.min_amount.toLocaleString()} – {tier.max_amount.toLocaleString()} · {tier.min_term}-{tier.max_term} {tier.term_unit} · {(tier.interest_rate * 100).toFixed(1)}%{tier.interest_basis === "per_month" ? "/mo" : " flat"}
+                              KES {tier.min_amount.toLocaleString()} - {tier.max_amount.toLocaleString()} · {tier.min_term}-{tier.max_term} {tier.term_unit} · {(tier.interest_rate * 100).toFixed(1)}%{tier.interest_basis === "per_month" ? "/mo" : " flat"}
                             </p>
                             <p className="mt-1 text-xs text-ink-500">
                               Reg {tier.registration_fee} · Processing {(tier.processing_fee_rate * 100).toFixed(0)}% · Life {(tier.life_insurance_fee_rate * 100).toFixed(0)}%

@@ -128,9 +128,9 @@ export default function PersonModal({ profileId, period, initial, onClose }: { p
             <>
               <p className="text-sm text-ink-800">{plain}</p>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Tile label="Score" value={p.score === null ? "–" : p.score.toFixed(0)} sub={p.category?.label ?? "Not scored"} />
+                <Tile label="Score" value={p.score === null ? "-" : p.score.toFixed(0)} sub={p.category?.label ?? "Not scored"} />
                 <Tile label={p.headline?.label ?? "Achievement"} value={fmtPct(p.headline?.pct)} sub={p.headline ? `${fmtNum(p.headline.actual)} of ${fmtNum(p.headline.target)}` : "No verified figures yet"} />
-                <Tile label="Year to date" value={report ? (report.year_to_date.score === null ? "–" : report.year_to_date.score.toFixed(0)) : "…"} sub={report?.year_to_date.category?.label ?? null} />
+                <Tile label="Year to date" value={report ? (report.year_to_date.score === null ? "-" : report.year_to_date.score.toFixed(0)) : "…"} sub={report?.year_to_date.category?.label ?? null} />
               </div>
               {p.attention.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">

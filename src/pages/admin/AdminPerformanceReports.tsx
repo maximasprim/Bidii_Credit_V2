@@ -142,7 +142,7 @@ function GroupHeader({ summary, title, extra }: { summary: { achievement_pct: nu
       <h2 className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>{title}</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Achievement" value={fmtPct(summary.achievement_pct)} sub={`KES ${fmtNum(summary.actual_total)} of ${fmtNum(summary.target_total)}${summary.leavers_included ? ` · includes ${summary.leavers_included} who ${summary.leavers_included === 1 ? "has" : "have"} left` : ""}`} />
-        <Stat label="Average score" value={summary.average_score === null ? "–" : summary.average_score.toFixed(0)} />
+        <Stat label="Average score" value={summary.average_score === null ? "-" : summary.average_score.toFixed(0)} />
         <Stat label="People" value={summary.people} />
         {extra}
       </div>
@@ -157,7 +157,7 @@ function TeamTab({ period }: { period: string }) {
     <State loading={loading} error={error}>
       {data && (
         <div className="space-y-5">
-          <GroupHeader summary={data.summary} title={`Team of ${data.leader.name}`} extra={<Stat label="Leader vs team" value={data.leader_vs_team.leader_score === null ? "–" : data.leader_vs_team.leader_score.toFixed(0)} sub={`Team average ${data.leader_vs_team.team_average === null ? "–" : data.leader_vs_team.team_average.toFixed(0)}`} />} />
+          <GroupHeader summary={data.summary} title={`Team of ${data.leader.name}`} extra={<Stat label="Leader vs team" value={data.leader_vs_team.leader_score === null ? "-" : data.leader_vs_team.leader_score.toFixed(0)} sub={`Team average ${data.leader_vs_team.team_average === null ? "-" : data.leader_vs_team.team_average.toFixed(0)}`} />} />
           <div className="flex justify-end"><ExportButtons kind="team" period={period} /></div>
           <Card title="Who needs attention">
             {data.needs_attention.length ? <PeopleTable people={data.needs_attention} onOpen={setPerson} /> : <Empty>Nobody is flagged for this period.</Empty>}
@@ -193,7 +193,7 @@ function UnitTab({ period, units }: { period: string; units: PerformanceUnit[] }
       <State loading={loading} error={error}>
         {data && (
           <div className="space-y-5">
-            <GroupHeader summary={data.summary} title={data.unit.name} extra={<Stat label="Organisation" value={fmtPct(data.organisation.achievement_pct)} sub={`Average score ${data.organisation.average_score === null ? "–" : data.organisation.average_score.toFixed(0)}`} />} />
+            <GroupHeader summary={data.summary} title={data.unit.name} extra={<Stat label="Organisation" value={fmtPct(data.organisation.achievement_pct)} sub={`Average score ${data.organisation.average_score === null ? "-" : data.organisation.average_score.toFixed(0)}`} />} />
             {data.small_unit_note && <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{data.small_unit_note}</p>}
             <Card title="Month by month"><HeatmapGrid heatmap={data.heatmap} rowLabel="Name" onOpen={setPerson} /></Card>
             <Card title="Staff"><PeopleTable people={data.people} onOpen={setPerson} /></Card>
@@ -222,7 +222,7 @@ function BranchTable({ rows }: { rows: OrgReport["branches"] }) {
               <td className="px-2 py-1.5">{fmtNum(b.actual_total)}</td>
               <td className="px-2 py-1.5">{fmtNum(b.target_total)}</td>
               <td className="px-2 py-1.5 font-semibold">{fmtPct(b.achievement_pct)}</td>
-              <td className="px-2 py-1.5">{b.category?.label ?? "–"}</td>
+              <td className="px-2 py-1.5">{b.category?.label ?? "-"}</td>
             </tr>
           ))}
         </tbody>
@@ -269,7 +269,7 @@ function OrgTab({ period }: { period: string }) {
         <div className="space-y-5">
           <GroupHeader summary={data.summary} title="Organisation" extra={<Stat label="KES vs target" value={fmtPct(data.kes.achievement_pct)} sub={`${fmtNum(data.kes.actual)} of ${fmtNum(data.kes.target)}`} />} />
           <div className="flex justify-end"><ExportButtons kind="org" period={period} /></div>
-          <Card title="Category distribution by month" note="Replaces the JAN–OCT and H1 summary sheets."><DistributionChart rows={data.by_month} categories={data.scale.categories} /></Card>
+          <Card title="Category distribution by month" note="Replaces the JAN-OCT and H1 summary sheets."><DistributionChart rows={data.by_month} categories={data.scale.categories} /></Card>
           <Card title="Branch by month"><HeatmapGrid heatmap={data.heatmap} rowLabel="Branch" /></Card>
           <Card title="Target vs actual by branch"><BranchTable rows={data.branches} /></Card>
           <LeaversCard leavers={leaversOf(data.summary)} />
@@ -306,7 +306,7 @@ function CompareTab({ units }: { units: PerformanceUnit[] }) {
   const row = (label: string, x: ReactNode, y: ReactNode, d: ReactNode) => (
     <tr className="border-t border-mist-200"><th scope="row" className="px-2 py-1.5 text-left font-medium">{label}</th><td className="px-2 py-1.5">{x}</td><td className="px-2 py-1.5">{y}</td><td className="px-2 py-1.5 font-semibold">{d}</td></tr>
   );
-  const delta = (v: number | null, unit = "") => (v === null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)}${unit}`);
+  const delta = (v: number | null, unit = "") => (v === null ? "-" : `${v > 0 ? "+" : ""}${v.toFixed(1)}${unit}`);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-4">
@@ -327,7 +327,7 @@ function CompareTab({ units }: { units: PerformanceUnit[] }) {
               <thead><tr><th scope="col" className="px-2 py-1.5 text-left text-xs">Measure</th><th scope="col" className="px-2 py-1.5 text-left text-xs">{data.a.period.label}</th><th scope="col" className="px-2 py-1.5 text-left text-xs">{data.b.period.label}</th><th scope="col" className="px-2 py-1.5 text-left text-xs">Change</th></tr></thead>
               <tbody>
                 {row("Achievement", fmtPct(data.a.achievement_pct), fmtPct(data.b.achievement_pct), delta(data.change.achievement_pct, " pts"))}
-                {row("Average score", data.a.average_score?.toFixed(1) ?? "–", data.b.average_score?.toFixed(1) ?? "–", delta(data.change.average_score))}
+                {row("Average score", data.a.average_score?.toFixed(1) ?? "-", data.b.average_score?.toFixed(1) ?? "-", delta(data.change.average_score))}
                 {row("Actual (KES)", fmtNum(data.a.actual_total), fmtNum(data.b.actual_total), delta(data.change.actual_total))}
                 {row("People scored", data.a.people, data.b.people, "")}
               </tbody>

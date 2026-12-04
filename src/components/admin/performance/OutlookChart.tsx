@@ -4,7 +4,7 @@ import { closePlan, getPersonOutlook, savePlan, type Outlook, type PlanEvaluatio
 
 const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-KE", { month: "short", year: "2-digit" });
 const dayLabel = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "");
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v.toFixed(1)}%`);
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "-" : `${v.toFixed(1)}%`);
 const points = (v: number) => `${Math.abs(v).toFixed(1)} point${Math.abs(v) === 1 ? "" : "s"}`;
 const selectCls = "rounded-lg border border-mist-200 bg-white px-2 py-1 text-xs";
 const btnCls = "rounded-full border border-mist-200 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-mist-50 disabled:opacity-50";
@@ -138,7 +138,7 @@ export default function OutlookChart({ profileId, recommendationId }: { profileI
             <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.3} />
             <XAxis dataKey="month" tick={{ fontSize: 11 }} />
             <YAxis tick={{ fontSize: 11 }} unit="%" domain={[0, (dataMax: number) => Math.max(110, Math.ceil(dataMax / 10) * 10)]} />
-            <Tooltip formatter={(v) => (typeof v === "number" ? `${v.toFixed(1)}%` : "–")} />
+            <Tooltip formatter={(v) => (typeof v === "number" ? `${v.toFixed(1)}%` : "-")} />
             <Legend wrapperStyle={{ fontSize: 11 }} />
             <ReferenceLine y={100} stroke="#6B7280" strokeDasharray="4 4" label={{ value: "Target", fontSize: 10, position: "insideTopRight" }} />
             <Area dataKey="bandBase" stackId="range" stroke="none" fill="none" legendType="none" tooltipType="none" isAnimationActive={false} />
@@ -242,7 +242,7 @@ export default function OutlookChart({ profileId, recommendationId }: { profileI
                 <tr key={r.key} className="border-t border-mist-200">
                   <td className="px-2 py-1">{r.month}</td>
                   <td className="px-2 py-1">{pct(r.actual)}</td>
-                  <td className="px-2 py-1">{r.projected === null ? "–" : `${pct(r.projected)} (${pct(r.low)} to ${pct(r.high)})`}</td>
+                  <td className="px-2 py-1">{r.projected === null ? "-" : `${pct(r.projected)} (${pct(r.low)} to ${pct(r.high)})`}</td>
                   <td className="px-2 py-1">{pct(r.plan)}</td>
                   <td className="px-2 py-1">{pct(r.saved)}</td>
                 </tr>

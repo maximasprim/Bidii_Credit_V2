@@ -110,8 +110,8 @@ export function ResultsView({ r }: { r: F360Results }) {
           {r.questions.map((q) => (
             <tr key={q.key} className="border-t border-mist-100">
               <th scope="row" className="py-1 pr-2 font-normal">{q.title}</th>
-              {Object.entries(r.groups).map(([g, v]) => <td key={g} className="py-1 pr-2">{v.shown ? v.averages?.[q.key] : "–"}</td>)}
-              <td className="py-1">{r.overall_others ? r.overall_others[q.key] : "–"}</td>
+              {Object.entries(r.groups).map(([g, v]) => <td key={g} className="py-1 pr-2">{v.shown ? v.averages?.[q.key] : "-"}</td>)}
+              <td className="py-1">{r.overall_others ? r.overall_others[q.key] : "-"}</td>
             </tr>
           ))}
         </tbody>

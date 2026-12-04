@@ -3,8 +3,8 @@ import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, R
 import { CATEGORY_STYLE, type CategoryBand, type GroupSummary, type Heatmap, type MonthRow, type ReportCategory, type ReportKpi, type ReportPerson } from "../../../lib/performanceApi";
 import CategoryBadge from "../CategoryBadge";
 
-export const fmtPct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${v.toFixed(1)}%`);
-export const fmtNum = (v: number | null | undefined) => (v === null || v === undefined ? "–" : new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 }).format(v));
+export const fmtPct = (v: number | null | undefined) => (v === null || v === undefined ? "-" : `${v.toFixed(1)}%`);
+export const fmtNum = (v: number | null | undefined) => (v === null || v === undefined ? "-" : new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 }).format(v));
 const monthLabel = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-KE", { month: "short", year: "2-digit" });
 
 export function Card({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
@@ -48,7 +48,7 @@ export function ScoreGauge({ score, category, max = 150 }: { score: number | nul
         <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="14" strokeLinecap="round" />
         {score !== null && <path d={`M20 100 A80 80 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)}`} fill="none" stroke={colour} strokeWidth="14" strokeLinecap="round" />}
         <text x="100" y="92" textAnchor="middle" fontSize="30" fontWeight="700" fill="currentColor">
-          {score === null ? "–" : score.toFixed(0)}
+          {score === null ? "-" : score.toFixed(0)}
         </text>
       </svg>
       {category ? <CategoryBadge categoryKey={category.key} label={category.label} /> : <span className="text-xs text-ink-500">Not scored yet</span>}
@@ -73,7 +73,7 @@ export function KpiBreakdown({ kpis }: { kpis: ReportKpi[] }) {
                   ? `${fmtNum(k.actual)} of ${fmtNum(k.target)}${k.unit === "percent" ? "%" : ""} · ${fmtPct(pct)}`
                   : k.rating !== undefined && k.rating !== null
                     ? `Rated ${k.rating} of 5`
-                    : "–"}
+                    : "-"}
               </span>
             </div>
             <div className="mt-1 h-2 overflow-hidden rounded-full bg-mist-100" aria-hidden="true">
@@ -108,7 +108,7 @@ function TableAlt({ headers, rows }: { headers: string[]; rows: (string | number
               <tr key={i} className="border-t border-mist-200">
                 {r.map((c, j) => (
                   <td key={j} className="px-2 py-1">
-                    {c ?? "–"}
+                    {c ?? "-"}
                   </td>
                 ))}
               </tr>
@@ -131,7 +131,7 @@ export function TrendChart({ trend }: { trend: ReportPerson["trend"] }) {
             <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.3} />
             <XAxis dataKey="month" tick={{ fontSize: 11 }} />
             <YAxis tick={{ fontSize: 11 }} unit="%" />
-            <Tooltip formatter={(v) => (typeof v === "number" ? `${v.toFixed(1)}%` : "–")} />
+            <Tooltip formatter={(v) => (typeof v === "number" ? `${v.toFixed(1)}%` : "-")} />
             <ReferenceLine y={100} stroke="#6B7280" strokeDasharray="4 4" label={{ value: "Target", fontSize: 10, position: "insideTopRight" }} />
             <Line type="monotone" dataKey="pct" name="Achievement" stroke="#2563EB" strokeWidth={2} dot connectNulls={false} />
           </LineChart>
@@ -145,7 +145,7 @@ export function TrendChart({ trend }: { trend: ReportPerson["trend"] }) {
 export function Sparkline({ values }: { values: (number | null)[] }) {
   const pts = values.map((v, i) => (v === null ? null : { i, v }));
   const nums = pts.filter((p): p is { i: number; v: number } => p !== null);
-  if (nums.length < 2) return <span className="text-xs text-ink-400">–</span>;
+  if (nums.length < 2) return <span className="text-xs text-ink-400">-</span>;
   const max = Math.max(150, ...nums.map((p) => p.v));
   const w = 64;
   const h = 18;
@@ -196,7 +196,7 @@ export function HeatmapGrid({ heatmap, rowLabel, onOpen }: { heatmap: Heatmap; r
                 const col = heatColour(c);
                 return (
                   <td key={i} className="px-2 py-1 text-center font-semibold" style={{ backgroundColor: col.bg, color: col.text }}>
-                    {c === null ? "–" : c.toFixed(0)}
+                    {c === null ? "-" : c.toFixed(0)}
                   </td>
                 );
               })}
@@ -311,11 +311,11 @@ export function PeopleTable({ people, onOpen }: { people: ReportPerson[]; onOpen
                 )}
                 <span className="block text-xs font-normal text-ink-500">{p.role_name}{p.status === "pip" ? " · PIP" : ""}</span>
               </td>
-              <td className="px-2 py-2 font-semibold">{p.score === null ? "–" : p.score.toFixed(0)}</td>
+              <td className="px-2 py-2 font-semibold">{p.score === null ? "-" : p.score.toFixed(0)}</td>
               <td className="px-2 py-2">{p.category ? <CategoryBadge categoryKey={p.category.key} label={p.category.label} /> : <span className="text-xs text-ink-500">Not scored</span>}</td>
               <td className="px-2 py-2">{fmtPct(p.headline?.pct)}</td>
               <td className="px-2 py-2"><Sparkline values={p.spark} /></td>
-              <td className="px-2 py-2 text-xs text-ink-600">{p.attention.length ? p.attention.join("; ") : "–"}</td>
+              <td className="px-2 py-2 text-xs text-ink-600">{p.attention.length ? p.attention.join("; ") : "-"}</td>
             </tr>
           ))}
         </tbody>

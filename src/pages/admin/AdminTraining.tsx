@@ -158,7 +158,7 @@ export default function AdminTraining() {
       ) : (
         <>
       {progress && progress.required_total > 0 && (
-        <div className="mb-5 rounded-2xl border border-mist-200 bg-surface p-4">
+        <div className="mb-1 rounded-2xl p-2">
           <div className="mb-2 flex items-center justify-between text-sm">
             <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>Your required reading</p>
             <span className="text-xs text-ink-500">{progress.required_acknowledged} of {progress.required_total} acknowledged</span>

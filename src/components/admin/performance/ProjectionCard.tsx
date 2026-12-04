@@ -1,6 +1,6 @@
 import type { PersonProjection, ProjectionHorizon } from "../../../lib/performanceApi";
 
-const fmt = (n: number | null | undefined, d = 0) => (n == null ? "–" : n.toLocaleString("en-KE", { maximumFractionDigits: d }));
+const fmt = (n: number | null | undefined, d = 0) => (n == null ? "-" : n.toLocaleString("en-KE", { maximumFractionDigits: d }));
 
 function Horizon({ title, h }: { title: string; h: ProjectionHorizon }) {
   const p = h.projection;
@@ -39,7 +39,7 @@ function Horizon({ title, h }: { title: string; h: ProjectionHorizon }) {
                 {Object.entries(cc.categories).map(([k, v]) => (
                   <tr key={k} className="border-t border-mist-100">
                     <td className="py-1 pr-2">{v.label}</td>
-                    <td className="py-1">{v.low_pct}–{v.high_pct}%</td>
+                    <td className="py-1">{v.low_pct}-{v.high_pct}%</td>
                   </tr>
                 ))}
               </tbody>

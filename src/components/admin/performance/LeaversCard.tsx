@@ -17,7 +17,7 @@ export type LeaverRow = {
 /** The people who have left whose months are inside a report's KES totals. Reads `summary.leavers`; nothing to show when it's empty. */
 export const leaversOf = (summary: unknown): LeaverRow[] => (summary as { leavers?: LeaverRow[] } | null | undefined)?.leavers ?? [];
 
-const mLabel = (ym: string | null) => (ym ? new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-KE", { month: "short", year: "2-digit" }) : "–");
+const mLabel = (ym: string | null) => (ym ? new Date(`${ym}-01T00:00:00`).toLocaleDateString("en-KE", { month: "short", year: "2-digit" }) : "-");
 const dLabel = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : null);
 
 export default function LeaversCard({ leavers, onOpen }: { leavers: LeaverRow[]; onOpen?: (id: string) => void }) {
@@ -47,7 +47,7 @@ export default function LeaversCard({ leavers, onOpen }: { leavers: LeaverRow[];
                   {r.role_name && <div className="text-xs text-ink-500">{r.role_name}</div>}
                 </td>
                 <td className="px-2 py-2">{dLabel(r.exit_date) ?? (r.reason === "deactivated" ? "Deactivated" : "Date not recorded")}</td>
-                <td className="px-2 py-2">{r.months_counted} {r.months_counted === 1 ? "month" : "months"}<div className="text-xs text-ink-500">{mLabel(r.first_month)} – {mLabel(r.last_month)}</div></td>
+                <td className="px-2 py-2">{r.months_counted} {r.months_counted === 1 ? "month" : "months"}<div className="text-xs text-ink-500">{mLabel(r.first_month)} - {mLabel(r.last_month)}</div></td>
                 <td className="px-2 py-2">{fmtNum(r.actual)}</td>
                 <td className="px-2 py-2">{fmtNum(r.target)}</td>
                 <td className="px-2 py-2">{fmtPct(r.pct)}</td>
@@ -60,7 +60,7 @@ export default function LeaversCard({ leavers, onOpen }: { leavers: LeaverRow[];
                 <td className="px-2 py-2" colSpan={3}>Added to the totals by people who have left</td>
                 <td className="px-2 py-2">{fmtNum(actual)}</td>
                 <td className="px-2 py-2">{fmtNum(target)}</td>
-                <td className="px-2 py-2">{target > 0 ? fmtPct((actual / target) * 100) : "–"}</td>
+                <td className="px-2 py-2">{target > 0 ? fmtPct((actual / target) * 100) : "-"}</td>
               </tr>
             </tfoot>
           )}

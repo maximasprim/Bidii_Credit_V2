@@ -34,7 +34,7 @@ export default function WeeklyViewSection({ initial }: { initial?: WeeklyInitial
           {w.people.map((p) => (
             <li key={p.profile_id} className="rounded-xl border border-mist-200 p-3 text-sm">
               <p className="font-semibold">{p.name} <span className="font-normal text-ink-500">· {p.role}{p.unit ? ` · ${p.unit}` : ""}{p.score != null ? ` · score ${p.score}` : ""}{p.category ? ` (${p.category})` : ""}</span></p>
-              {p.trend.length > 0 && <p className="text-xs text-ink-500">Recent months: {p.trend.map((t) => (t == null ? "–" : `${Math.round(t)}%`)).join(" → ")}</p>}
+              {p.trend.length > 0 && <p className="text-xs text-ink-500">Recent months: {p.trend.map((t) => (t == null ? "-" : `${Math.round(t)}%`)).join(" → ")}</p>}
               <ul className="mt-1 flex flex-wrap gap-1.5">
                 {p.reasons.map((r, i) => <li key={i} className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONE[r.severity] ?? TONE.info}`}>{r.text}</li>)}
               </ul>
