@@ -24,6 +24,7 @@ type Task = {
   can_edit: boolean;
   can_delete: boolean;
   can_reassign: boolean;
+  read_only?: boolean; // only visible because it belongs to someone on your team: view, don't touch
 };
 type TaskUpdateRow = {
   id: string;
@@ -36,11 +37,13 @@ type TaskUpdateRow = {
 };
 type TaskDetail = Task & { updates: TaskUpdateRow[] };
 type Summary = {
+  scope?: string;
   tasks: { by_status: Record<string, number>; total: number; open: number; overdue: number; due_soon: number; average_open_progress: number; percent_done: number };
   platform: Record<string, { by_status: Record<string, number>; total: number; open: number; percent_closed: number }>;
 };
 type Person = { user_id: string; username: string; role: string; open_tasks: number; in_progress: number; blocked: number; done: number; overdue: number; average_progress: number; open_loan_applications: number };
-type Workload = { people: Person[]; unassigned_open_tasks: number };
+type Workload = { people: Person[]; unassigned_open_tasks: number | null };
+type TeamAccess = { can_view: boolean; can_assign: boolean; team_size: number; members: { user_id: string; username: string; full_name: string }[] };
 type Assignment = { id: string; full_name: string; phone: string; product_name: string; tier_label: string; amount: number; status: string; created_at: string; link_path: string };
 type UserLite = { id: string; username: string; role: string; is_active: boolean };
 
@@ -77,7 +80,7 @@ function ProgressBar({ value, wide }: { value: number; wide?: boolean }) {
 // plain inside the bordered table container on large screens.
 const MSG = "rounded-2xl border border-mist-200 bg-surface p-6 text-sm text-ink-500 lg:rounded-none lg:border-0";
 
-type Tab = "mine" | "assignments" | "created" | "all" | "workload";
+type Tab = "mine" | "assignments" | "created" | "all" | "workload" | "team" | "teamload";
 
 export default function AdminTasks() {
   const isAdmin = getCurrentAdminRole() === "admin";
@@ -97,10 +100,13 @@ export default function AdminTasks() {
   const [workload, setWorkload] = useState<Workload | null>(null);
   const [assignments, setAssignments] = useState<{ total: number; items: Assignment[] } | null>(null);
   const [users, setUsers] = useState<UserLite[]>([]);
+  const [teamAccess, setTeamAccess] = useState<TeamAccess | null>(null); // null until known (and for everyone without a team view)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [booted, setBooted] = useState(false); // false until the first load finishes, so the page appears all at once
+  const [extrasReady, setExtrasReady] = useState(false); // the small lookups behind the tab bar (people list / team access) have answered
+  const [shownTab, setShownTab] = useState<Tab | null>(null); // the tab the data on screen belongs to, so one tab's data never shows under another
   const summaryKeyRef = useRef("");
 
   const [showCreate, setShowCreate] = useState(false);
@@ -116,14 +122,29 @@ export default function AdminTasks() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  // Two small lookups the tab bar depends on: admins need the people list (for the assignee filter), everyone else needs to know whether they
+  // get the team tabs (administrators already have "All tasks" and "Team workload"). The page waits for whichever applies, so the tab bar
+  // never changes shape after it appears. A failed lookup just means the page works without it, as before.
   useEffect(() => {
-    if (!isAdmin) return;
-    adminGet<{ items: UserLite[] }>("/api/admin/users")
-      .then((r) => setUsers(r.items.filter((u) => u.is_active)))
-      .catch(() => {});
+    let live = true;
+    const req = isAdmin
+      ? adminGet<{ items: UserLite[] }>("/api/admin/users").then((r) => {
+          if (live) setUsers(r.items.filter((u) => u.is_active));
+        })
+      : adminGet<TeamAccess>("/api/admin/tasks/team-access").then((r) => {
+          if (live) setTeamAccess(r);
+        });
+    req.catch(() => {}).finally(() => {
+      if (live) setExtrasReady(true);
+    });
+    return () => {
+      live = false;
+    };
   }, [isAdmin]);
+  const showTeamTabs = !isAdmin && !!teamAccess?.can_view && teamAccess.team_size > 0;
+  const canAssignTeam = !isAdmin && !!teamAccess?.can_assign && teamAccess.members.length > 0;
 
-  const summaryScope = tab === "all" || tab === "workload" ? "all" : tab === "created" ? "created" : "mine";
+  const summaryScope = tab === "all" || tab === "workload" ? "all" : tab === "created" ? "created" : tab === "team" || tab === "teamload" ? "team" : "mine";
   // The stat cards and the list/table are fetched together and applied in ONE state update, so the page
   // never shows one before the other. (The summary only depends on the tab's scope, so it's re-fetched
   // only when that scope changes or after an edit - not on every filter or page change.)
@@ -137,8 +158,8 @@ export default function AdminTasks() {
         ? Promise.resolve(null)
         : adminGet<Summary>(`/api/admin/tasks/summary?scope=${summaryScope}`).catch(() => null);
     let mainReq: Promise<() => void>;
-    if (tab === "workload") {
-      mainReq = adminGet<Workload>("/api/admin/tasks/workload").then((r) => () => setWorkload(r));
+    if (tab === "workload" || tab === "teamload") {
+      mainReq = adminGet<Workload>(tab === "teamload" ? "/api/admin/tasks/workload/team" : "/api/admin/tasks/workload").then((r) => () => setWorkload(r));
     } else if (tab === "assignments") {
       mainReq = adminGet<{ total: number; items: Assignment[] }>("/api/admin/tasks/assignments").then((r) => () => setAssignments(r));
     } else {
@@ -146,7 +167,7 @@ export default function AdminTasks() {
       if (statusFilter) qs.set("status", statusFilter);
       if (priorityFilter) qs.set("priority", priorityFilter);
       if (areaFilter) qs.set("area", areaFilter);
-      if (assigneeFilter && tab === "all") qs.set("assignee", assigneeFilter);
+      if (assigneeFilter && (tab === "all" || tab === "team")) qs.set("assignee", assigneeFilter);
       if (overdueOnly) qs.set("overdue", "true");
       if (search) qs.set("q", search);
       mainReq = adminGet<{ items: Task[]; meta: PageMeta }>(`/api/admin/tasks?${qs}`).then((r) => () => {
@@ -162,12 +183,14 @@ export default function AdminTasks() {
           setSummary(sum);
           summaryKeyRef.current = summaryKey;
         }
+        setShownTab(tab);
         setLoading(false);
         setBooted(true);
       })
       .catch((e) => {
         if (!live) return;
         setError(e instanceof Error ? e.message : "Couldn't load tasks.");
+        setShownTab(tab);
         setLoading(false);
         setBooted(true);
       });
@@ -176,18 +199,34 @@ export default function AdminTasks() {
     };
   }, [tab, page, statusFilter, priorityFilter, areaFilter, assigneeFilter, overdueOnly, search, reloadTick, summaryScope]);
 
-  const tabs: { key: Tab; label: string; adminOnly?: boolean }[] = [
+  const tabs: { key: Tab; label: string; adminOnly?: boolean; teamOnly?: boolean }[] = [
     { key: "mine", label: "My tasks" },
     { key: "assignments", label: "My loan assignments" },
     { key: "created", label: "Created by me" },
     { key: "all", label: "All tasks", adminOnly: true },
     { key: "workload", label: "Team workload", adminOnly: true },
+    { key: "team", label: "My team's tasks", teamOnly: true },
+    { key: "teamload", label: "My team's workload", teamOnly: true },
   ];
-  const showFilters = tab !== "workload" && tab !== "assignments";
+  const visibleTabs = tabs.filter((t) => (!t.adminOnly || isAdmin) && (!t.teamOnly || showTeamTabs));
+  const isWorkloadTab = tab === "workload" || tab === "teamload";
+  const showFilters = !isWorkloadTab && tab !== "assignments";
+  // Picking a person in the workload table jumps to that person's open tasks in the matching list.
+  const openPersonTasks = (userId: string) => {
+    setAssigneeFilter(userId);
+    setStatusFilter("open");
+    setTab(tab === "teamload" ? "team" : "all");
+    setPage(1);
+  };
   const sel = "w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto";
+
+  // The whole page (tab bar, stat cards, list) appears in one go: first load, and whenever you switch to another tab.
+  // Changing a filter or page inside the same tab keeps what is on screen (slightly dimmed) until the new results are ready.
+  const pageReady = extrasReady && booted && shownTab === tab;
 
   return (
     <div>
+      {extrasReady && (
       <div className="mb-5 flex items-center gap-2 md:flex-wrap">
         {/* Phones: the tabs collapse into one dropdown that shares a row with "New task". */}
         <select
@@ -199,17 +238,13 @@ export default function AdminTasks() {
           aria-label="Choose tasks view"
           className="min-w-0 flex-1 rounded-xl border border-mist-200 bg-surface px-3 py-2.5 text-sm font-semibold text-ink-900 focus:outline-none md:hidden"
         >
-          {tabs
-            .filter((t) => !t.adminOnly || isAdmin)
-            .map((t) => (
-              <option key={t.key} value={t.key}>{t.label}</option>
-            ))}
+          {visibleTabs.map((t) => (
+            <option key={t.key} value={t.key}>{t.label}</option>
+          ))}
         </select>
         {/* Tablets and up: the original tab pills. */}
         <div className="hidden md:contents">
-          {tabs
-            .filter((t) => !t.adminOnly || isAdmin)
-            .map((t) => (
+          {visibleTabs.map((t) => (
               <button
                 key={t.key}
                 onClick={() => {
@@ -231,8 +266,9 @@ export default function AdminTasks() {
           <Plus size={14} /> New task
         </button>
       </div>
+      )}
 
-      {!booted ? (
+      {!pageReady ? (
         <p className={MSG}>Loading…</p>
       ) : (
         <>
@@ -254,7 +290,7 @@ export default function AdminTasks() {
         </div>
       )}
 
-      {summary && Object.keys(summary.platform).length > 0 && (
+      {summary && summary.scope !== "team" && Object.keys(summary.platform).length > 0 && (
         <div className="mb-5 grid gap-3 md:grid-cols-2">
           {Object.entries(summary.platform).map(([name, p]) => (
             <div key={name} className="rounded-2xl border border-mist-200 bg-surface p-4">
@@ -298,14 +334,16 @@ export default function AdminTasks() {
             <option value="">All priorities</option>
             {PRIORITIES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </select>
-          <select className={`${sel} ${tab === "all" ? "" : "col-span-2 sm:col-span-1"}`} value={areaFilter} onChange={(e) => { setAreaFilter(e.target.value); setPage(1); }}>
+          <select className={`${sel} ${tab === "all" || tab === "team" ? "" : "col-span-2 sm:col-span-1"}`} value={areaFilter} onChange={(e) => { setAreaFilter(e.target.value); setPage(1); }}>
             <option value="">All areas</option>
             {AREAS.map((s) => <option key={s} value={s}>{label(s)}</option>)}
           </select>
-          {tab === "all" && (
+          {(tab === "all" || tab === "team") && (
             <select className={`${sel} sm:max-w-[12rem]`} value={assigneeFilter} onChange={(e) => { setAssigneeFilter(e.target.value); setPage(1); }}>
-              <option value="">Everyone</option>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+              <option value="">{tab === "team" ? "My whole team" : "Everyone"}</option>
+              {tab === "team"
+                ? (teamAccess?.members ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.username}</option>)
+                : users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
             </select>
           )}
           <label className="col-span-2 flex items-center gap-1.5 py-1 text-sm text-ink-700 sm:col-span-1 sm:py-0">
@@ -321,10 +359,8 @@ export default function AdminTasks() {
         </div>
       )}
 
-      <div className="lg:overflow-x-auto lg:rounded-2xl lg:border lg:border-mist-200 lg:bg-surface">
-        {loading ? (
-          <p className={MSG}>Loading…</p>
-        ) : tab === "workload" ? (
+      <div aria-busy={loading} className={`lg:overflow-x-auto lg:rounded-2xl lg:border lg:border-mist-200 lg:bg-surface transition-opacity ${loading ? "opacity-60" : ""}`}>
+        {isWorkloadTab ? (
           workload && (
             <>
             <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
@@ -332,12 +368,7 @@ export default function AdminTasks() {
                 <li key={p.user_id}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setAssigneeFilter(p.user_id);
-                      setStatusFilter("open");
-                      setTab("all");
-                      setPage(1);
-                    }}
+                    onClick={() => openPersonTasks(p.user_id)}
                     className="block w-full rounded-2xl border border-mist-200 bg-surface p-4 text-left hover:bg-mist-50"
                   >
                     <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{p.username}</p>
@@ -361,9 +392,11 @@ export default function AdminTasks() {
                   </button>
                 </li>
               ))}
-              <li className="px-1 text-sm text-ink-500 md:col-span-2">
-                Unassigned open tasks: <b>{workload.unassigned_open_tasks}</b>
-              </li>
+              {workload.unassigned_open_tasks !== null && (
+                <li className="px-1 text-sm text-ink-500 md:col-span-2">
+                  Unassigned open tasks: <b>{workload.unassigned_open_tasks}</b>
+                </li>
+              )}
             </ul>
             <table className="hidden w-full min-w-[760px] text-left text-sm lg:table">
               <thead className="text-xs text-ink-500">
@@ -383,12 +416,7 @@ export default function AdminTasks() {
                   <tr
                     key={p.user_id}
                     className="cursor-pointer hover:bg-mist-50"
-                    onClick={() => {
-                      setAssigneeFilter(p.user_id);
-                      setStatusFilter("open");
-                      setTab("all");
-                      setPage(1);
-                    }}
+                    onClick={() => openPersonTasks(p.user_id)}
                     title="Show this person's open tasks"
                   >
                     <td className="px-4 py-3">
@@ -404,11 +432,13 @@ export default function AdminTasks() {
                     <td className="tabular px-4 py-3">{p.open_loan_applications}</td>
                   </tr>
                 ))}
-                <tr>
-                  <td className="px-4 py-3 text-ink-500" colSpan={8}>
-                    Unassigned open tasks: <b>{workload.unassigned_open_tasks}</b>
-                  </td>
-                </tr>
+                {workload.unassigned_open_tasks !== null && (
+                  <tr>
+                    <td className="px-4 py-3 text-ink-500" colSpan={8}>
+                      Unassigned open tasks: <b>{workload.unassigned_open_tasks}</b>
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </>
@@ -478,7 +508,7 @@ export default function AdminTasks() {
           </>
           )
         ) : items.length === 0 ? (
-          <p className={MSG}>{search ? `No tasks match “${search}”.` : "No tasks here yet."}</p>
+          <p className={MSG}>{search ? `No tasks match “${search}”.` : tab === "team" ? "Nobody in your team has a task matching this." : "No tasks here yet."}</p>
         ) : (
           <>
           <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
@@ -554,6 +584,7 @@ export default function AdminTasks() {
         <CreateModal
           isAdmin={isAdmin}
           users={users}
+          teamMembers={canAssignTeam ? teamAccess!.members : []}
           onClose={() => setShowCreate(false)}
           onCreated={() => {
             setShowCreate(false);
@@ -573,7 +604,7 @@ export default function AdminTasks() {
   );
 }
 
-function CreateModal({ isAdmin, users, onClose, onCreated }: { isAdmin: boolean; users: UserLite[]; onClose: () => void; onCreated: () => void }) {
+function CreateModal({ isAdmin, users, teamMembers, onClose, onCreated }: { isAdmin: boolean; users: UserLite[]; teamMembers: TeamAccess["members"]; onClose: () => void; onCreated: () => void }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -592,7 +623,7 @@ function CreateModal({ isAdmin, users, onClose, onCreated }: { isAdmin: boolean;
       await adminPost("/api/admin/tasks", {
         title,
         description: description || null,
-        assigned_to_id: isAdmin ? assignee || null : null,
+        assigned_to_id: isAdmin || teamMembers.length > 0 ? assignee || null : null, // blank = unassigned for admins, "me" for everyone else
         priority,
         area,
         due_date: due || null,
@@ -625,6 +656,11 @@ function CreateModal({ isAdmin, users, onClose, onCreated }: { isAdmin: boolean;
             <select className={field} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
               <option value="">Unassigned</option>
               {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+            </select>
+          ) : teamMembers.length > 0 ? (
+            <select className={field} value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assign to">
+              <option value="">Assigned to me</option>
+              {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.username}</option>)}
             </select>
           ) : (
             <p className="self-center text-xs text-ink-500">Assigned to you</p>
@@ -718,9 +754,15 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
               <Link to={task.related_path} className="text-sm font-semibold text-ember-600 hover:underline">Open related page →</Link>
             )}
 
+            {task.read_only && (
+              <p className="rounded-xl bg-mist-50 px-3 py-2 text-xs text-ink-500">
+                View only: this task belongs to {task.assigned_to_name ?? "someone on your team"}. Only they (or an admin) can update it.
+              </p>
+            )}
+
             <div>
               <label className="mb-1 block text-xs text-ink-500">Status</label>
-              <select className={`${field} w-full`} value={task.status} disabled={busy} onChange={(e) => patch({ status: e.target.value })}>
+              <select className={`${field} w-full`} value={task.status} disabled={busy || task.read_only} onChange={(e) => patch({ status: e.target.value })}>
                 {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
               </select>
             </div>
@@ -737,9 +779,10 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
 
             <div>
               <label className="mb-1 block text-xs text-ink-500">Progress: {progress}%</label>
-              <input type="range" min={0} max={100} step={5} value={progress} disabled={busy} onChange={(e) => setProgress(Number(e.target.value))} onMouseUp={() => progress !== task.progress && patch({ progress })} onTouchEnd={() => progress !== task.progress && patch({ progress })} onKeyUp={() => progress !== task.progress && patch({ progress })} className="w-full" />
+              <input type="range" min={0} max={100} step={5} value={progress} disabled={busy || task.read_only} onChange={(e) => setProgress(Number(e.target.value))} onMouseUp={() => progress !== task.progress && patch({ progress })} onTouchEnd={() => progress !== task.progress && patch({ progress })} onKeyUp={() => progress !== task.progress && patch({ progress })} className="w-full" />
             </div>
 
+            {!task.read_only && (
             <div>
               <label className="mb-1 block text-xs text-ink-500">Add an update</label>
               <textarea className={`${field} w-full`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What's the latest?" maxLength={2000} />
@@ -747,6 +790,7 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
                 Post update
               </button>
             </div>
+            )}
 
             <div>
               <p className="mb-2 text-xs font-semibold text-ink-500">Activity</p>
