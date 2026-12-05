@@ -36,6 +36,7 @@ const PlaceholderPage = lazy(() => import("./pages/PlaceholderPage"));
 const AdminLogin = lazy(() => import("./pages/admin/AdminLogin"));
 const AdminForgotPassword = lazy(() => import("./pages/admin/AdminForgotPassword"));
 const AdminResetPassword = lazy(() => import("./pages/admin/AdminResetPassword"));
+import { AdminScreenLoader } from "./components/admin/AdminLoader";
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
 const AdminOverview = lazy(() => import("./pages/admin/AdminOverview"));
 const AdminContacts = lazy(() => import("./pages/admin/AdminContacts"));
@@ -135,7 +136,7 @@ function Shell() {
 function AdminApp() {
   useAdminManifest(); 
   return (
-      <Suspense fallback={<RouteFallback />}>
+      <Suspense fallback={<AdminScreenLoader />}>
         <Routes>
           <Route path="login" element={<AdminLogin />} />
           <Route path="forgot-password" element={<AdminForgotPassword />} />
@@ -225,4 +226,3 @@ function AdminApp() {
       </BrowserRouter>
       );
 }
-

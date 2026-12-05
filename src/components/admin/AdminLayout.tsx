@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -29,6 +29,7 @@ import { cn } from "../../lib/utils";
 import { pathAllowed, resolveAllowedMenus, getLandingPath } from "../../lib/roleAccess";
 import { getMyPerformance } from "../../lib/performanceApi";
 import NotificationBell from "./NotificationBell";
+import { AdminPageLoader, AdminScreenLoader } from "./AdminLoader";
 import PerformanceTabs from "./performance/PerformanceTabs";
 import logo from "../../../public/Bidii-logo.png";
 
@@ -88,14 +89,7 @@ export default function AdminLayout() {
   // Otherwise a refresh is judged against the static fallback and bounced to the landing page, and the
   // sidebar fills in piece by piece.
   if (!permissionsReady || (performanceOn && !teamChecked)) {
-    return (
-      <div className="flex h-screen items-center justify-center" style={{ backgroundColor: "var(--color-mist-50)" }}>
-        <div
-          className="h-8 w-8 animate-spin rounded-full border-2 border-mist-200"
-          style={{ borderTopColor: "var(--color-ember-500)" }}
-        />
-      </div>
-    );
+    return <AdminScreenLoader />;
   }
 
   const allowedMenus = resolveAllowedMenus(role, fetchedAllowedMenus);
@@ -285,9 +279,11 @@ export default function AdminLayout() {
 
         {/* relative: anything absolutely positioned inside a page (the hidden sr-only labels and file inputs) is contained and scrolls with this area, instead of landing far down the browser page and making it scroll too */}
         <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-8xl px-1 py-2">
+          <div className="mx-auto max-w-8xl px-2 py-2">
             {showPerformanceTabs && <PerformanceTabs />}
-            <Outlet />
+            <Suspense fallback={<AdminPageLoader />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
