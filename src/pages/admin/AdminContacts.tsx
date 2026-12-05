@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { adminGet, adminPatch } from "../../lib/adminApi";
 import { usePageMeta } from "../../lib/usePageMeta";
@@ -27,6 +27,80 @@ const SUBJECTS = [
   { value: "complaint", label: "Complaint" },
   { value: "other", label: "Other" },
 ];
+
+/**
+ * Shows a message clamped to 3 lines. If the text actually overflows, a
+ * "Read more / Show less" toggle appears. Short messages render untouched.
+ * Preserves line breaks and wraps long unbroken strings (URLs, emails).
+ */
+function ExpandableMessage({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      // Only measure while clamped; once expanded we keep the toggle visible.
+      if (!expanded) setOverflowing(el.scrollHeight > el.clientHeight + 1);
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, expanded]);
+
+  return (
+    <div>
+      <p
+        ref={ref}
+        className={`whitespace-pre-line break-words text-ink-700 ${expanded ? "" : "line-clamp-3"}`}
+      >
+        {text}
+      </p>
+      {(overflowing || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="mt-1 text-xs font-semibold text-ink-500 underline-offset-2 hover:text-ink-700 hover:underline"
+        >
+          {expanded ? "Show less" : "Read more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function HandledButton({
+  contact,
+  busy,
+  onToggle,
+}: {
+  contact: Contact;
+  busy: boolean;
+  onToggle: (handled: boolean) => void;
+}) {
+  return contact.handled_at ? (
+    <button
+      onClick={() => onToggle(false)}
+      disabled={busy}
+      title={`Handled ${fmtDate(contact.handled_at)} - click to reopen`}
+      className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 disabled:opacity-50"
+    >
+      ✓ Handled
+    </button>
+  ) : (
+    <button
+      onClick={() => onToggle(true)}
+      disabled={busy}
+      className="rounded-full border border-mist-200 px-2.5 py-1 text-xs font-semibold text-ink-700 hover:bg-mist-50 disabled:opacity-50"
+    >
+      Mark handled
+    </button>
+  );
+}
 
 export default function AdminContacts() {
   usePageMeta("Contact Messages");
@@ -84,7 +158,7 @@ export default function AdminContacts() {
             setSubject(e.target.value);
             setPage(1);
           }}
-          className="rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none"
+          className="w-full rounded-xl border border-mist-200 bg-surface px-4 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto"
         >
           {SUBJECTS.map((s) => (
             <option key={s.value} value={s.value}>{s.label}</option>
@@ -99,59 +173,85 @@ export default function AdminContacts() {
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-mist-200 bg-surface">
+      <div className="overflow-hidden rounded-2xl border border-mist-200 bg-surface">
         {loading ? (
           <p className="p-6 text-sm text-ink-500">Loading…</p>
         ) : items.length === 0 ? (
           <p className="p-6 text-sm text-ink-500">No contact messages match this filter.</p>
         ) : (
-          <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="text-xs text-ink-500">
-              <tr>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">Contact</th>
-                <th className="px-4 py-3 font-medium">Subject</th>
-                <th className="px-4 py-3 font-medium">Message</th>
-                <th className="px-4 py-3 font-medium">Date</th>
-                <th className="px-4 py-3 font-medium">Handled</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-mist-200">
+          <>
+            {/* Desktop / tablet: table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="text-xs text-ink-500">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Name</th>
+                    <th className="px-4 py-3 font-medium">Contact</th>
+                    <th className="px-4 py-3 font-medium">Subject</th>
+                    <th className="px-4 py-3 font-medium">Message</th>
+                    <th className="px-4 py-3 font-medium">Date</th>
+                    <th className="px-4 py-3 font-medium">Handled</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-mist-200">
+                  {items.map((c) => (
+                    <tr key={c.id} className="align-top">
+                      <td className="px-4 py-3 font-semibold" style={{ color: "var(--color-ink-900)" }}>{c.name}</td>
+                      <td className="px-4 py-3 text-ink-500">
+                        <span className="break-all">{c.email}</span>
+                        <br />
+                        {c.phone}
+                      </td>
+                      <td className="px-4 py-3"><StatusBadge status={c.subject} /></td>
+                      <td className="w-[28rem] max-w-md px-4 py-3">
+                        <ExpandableMessage text={c.message} />
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(c.created_at)}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <HandledButton
+                          contact={c}
+                          busy={busyId === c.id}
+                          onToggle={(handled) => setHandled(c.id, handled)}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile: stacked cards */}
+            <ul className="divide-y divide-mist-200 md:hidden">
               {items.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-4 py-3 font-semibold" style={{ color: "var(--color-ink-900)" }}>{c.name}</td>
-                  <td className="px-4 py-3 text-ink-500">
-                    {c.email}
-                    <br />
-                    {c.phone}
-                  </td>
-                  <td className="px-4 py-3"><StatusBadge status={c.subject} /></td>
-                  <td className="max-w-xs px-4 py-3 text-ink-700">{c.message}</td>
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(c.created_at)}</td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {c.handled_at ? (
-                      <button
-                        onClick={() => setHandled(c.id, false)}
-                        disabled={busyId === c.id}
-                        title={`Handled ${fmtDate(c.handled_at)} - click to reopen`}
-                        className="rounded-full bg-green-50 px-2.5 py-1 text-xs font-semibold text-green-700 disabled:opacity-50"
-                      >
-                        ✓ Handled
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => setHandled(c.id, true)}
-                        disabled={busyId === c.id}
-                        className="rounded-full border border-mist-200 px-2.5 py-1 text-xs font-semibold text-ink-700 hover:bg-mist-50 disabled:opacity-50"
-                      >
-                        Mark handled
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                <li key={c.id} className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold" style={{ color: "var(--color-ink-900)" }}>
+                        {c.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-500">{fmtDate(c.created_at)}</p>
+                    </div>
+                    <StatusBadge status={c.subject} />
+                  </div>
+
+                  <ExpandableMessage text={c.message} />
+
+                  <div className="text-xs text-ink-500">
+                    <p className="break-all">{c.email}</p>
+                    <p>{c.phone}</p>
+                  </div>
+
+                  <div>
+                    <HandledButton
+                      contact={c}
+                      busy={busyId === c.id}
+                      onToggle={(handled) => setHandled(c.id, handled)}
+                    />
+                  </div>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </>
         )}
       </div>
 
