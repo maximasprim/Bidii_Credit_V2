@@ -279,7 +279,7 @@ export default function AdminLayout() {
 
         {/* relative: anything absolutely positioned inside a page (the hidden sr-only labels and file inputs) is contained and scrolls with this area, instead of landing far down the browser page and making it scroll too */}
         <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-8xl px-2 py-2">
+          <div className="mx-auto max-w-8xl px-3 lg:px-2 py-2">
             {showPerformanceTabs && <PerformanceTabs />}
             <Suspense fallback={<AdminPageLoader />}>
               <Outlet />
