@@ -26,6 +26,8 @@ export type PerformanceConfig = {
 };
 
 export type RoleKind = "sales" | "appraisal" | "hybrid";
+/** How often a job is appraised: every quarter (the default), every 6 months, or once a year. */
+export type AppraisalCadence = "quarter" | "half" | "year";
 export type StaffStatus = "active" | "probation" | "pip" | "exited";
 
 export type PerformanceRole = {
@@ -41,6 +43,8 @@ export type PerformanceRole = {
   /** Dashboard role a NEW login for this job starts with (a suggestion only). */
   default_access_role?: string | null;
   default_access_role_label?: string | null;
+  /** Empty means every quarter. */
+  appraisal_cadence?: AppraisalCadence | null;
   staff_count: number;
   current_version: number | null;
   kpi_count: number;
@@ -148,11 +152,11 @@ export const savePerformanceConfig = (config: PerformanceConfig) =>
 
 export const getPerformanceRoles = (includeInactive = false) =>
   adminGet<{ items: PerformanceRole[] }>(`${BASE}/roles?include_inactive=${includeInactive}`);
-export const createPerformanceRole = (payload: { name: string; kind: RoleKind; department?: string | null; description?: string | null; default_access_role?: string | null }) =>
+export const createPerformanceRole = (payload: { name: string; kind: RoleKind; department?: string | null; description?: string | null; default_access_role?: string | null; appraisal_cadence?: AppraisalCadence | null }) =>
   adminPost<{ data: PerformanceRole }>(`${BASE}/roles`, payload);
 export const updatePerformanceRole = (
   id: string,
-  payload: Partial<Pick<PerformanceRole, "name" | "description" | "department" | "kind" | "is_active" | "default_access_role">>,
+  payload: Partial<Pick<PerformanceRole, "name" | "description" | "department" | "kind" | "is_active" | "default_access_role" | "appraisal_cadence">>,
 ) => adminPatch<{ data: PerformanceRole }>(`${BASE}/roles/${id}`, payload);
 export const deletePerformanceRole = (id: string) => adminDelete<unknown>(`${BASE}/roles/${id}`);
 

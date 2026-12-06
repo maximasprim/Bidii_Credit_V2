@@ -46,14 +46,54 @@ export function getAdminToken(): string | null {
   return localStorage.getItem(ADMIN_TOKEN_KEY);
 }
 
+const CLOCK_SKEW_KEY = "bidii_admin_clock_skew";
+
+/**
+ * How far this computer's clock is ahead of (+) or behind (-) the server's, learned when a token arrives (the token says when the server
+ * issued it). The session timing must follow the server's clock, or a computer whose clock is a minute fast would be signed out with no warning.
+ */
+function rememberClockSkew(token: string) {
+  try {
+    const iat = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).iat;
+    if (typeof iat === "number") localStorage.setItem(CLOCK_SKEW_KEY, String(Date.now() - iat * 1000));
+  } catch {
+    /* an older token without `iat`: no correction */
+  }
+}
+
 export function setAdminToken(token: string) {
   queryClient.clear(); // never carry one admin's cached data into the next session
   localStorage.setItem(ADMIN_TOKEN_KEY, token);
+  rememberClockSkew(token);
+}
+
+/** Swaps in a renewed token for the SAME person, so unlike setAdminToken it keeps the cached data. */
+export function replaceAdminToken(token: string) {
+  localStorage.setItem(ADMIN_TOKEN_KEY, token);
+  rememberClockSkew(token);
+}
+
+/** Seconds-since-epoch claims of the current token (`iat` issued, `exp` expires), or null. Display/timing only: the server checks the signature. */
+export function getTokenTimes(): { issuedAt: number | null; expiresAt: number | null; skewMs: number } | null {
+  const token = getAdminToken();
+  if (!token) return null;
+  try {
+    const decoded = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    const skew = Number(localStorage.getItem(CLOCK_SKEW_KEY));
+    return {
+      issuedAt: typeof decoded.iat === "number" ? decoded.iat : null,
+      expiresAt: typeof decoded.exp === "number" ? decoded.exp : null,
+      skewMs: Number.isFinite(skew) ? skew : 0,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function clearAdminToken() {
   queryClient.clear();
   localStorage.removeItem(ADMIN_TOKEN_KEY);
+  localStorage.removeItem(CLOCK_SKEW_KEY);
 }
 
 /** Dispatched whenever a request comes back 401, so the auth context can react from anywhere. */
@@ -164,6 +204,9 @@ export async function adminLogin(username: string, password: string): Promise<{ 
   return handleResponse(response);
 }
 
+/** Trades the current (still valid) token for a fresh one. Called only while the person is active. */
+export const refreshAdminSession = () => adminPost<{ access_token: string; role: string }>("/api/admin/refresh", {});
+
 /** Asks the server to email a password-reset link. Always resolves with the same neutral message. */
 export async function adminForgotPassword(identifier: string): Promise<{ message: string }> {
   const response = await fetch(`${API_BASE_URL}/api/admin/forgot-password`, {
@@ -183,4 +226,3 @@ export async function adminResetPassword(token: string, newPassword: string): Pr
   });
   return handleResponse(response);
 }
-

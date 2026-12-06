@@ -109,6 +109,15 @@ export default function AdminPerformanceSettings() {
     }
   }
 
+  async function setCadence(r: PerformanceRole, value: string) {
+    try {
+      await updatePerformanceRole(r.id, { appraisal_cadence: (value || null) as PerformanceRole["appraisal_cadence"] });
+      loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Couldn't update how often this job is appraised.");
+    }
+  }
+
   async function setDefaultAccess(r: PerformanceRole, value: string) {
     try {
       await updatePerformanceRole(r.id, { default_access_role: value || null });
@@ -256,6 +265,22 @@ export default function AdminPerformanceSettings() {
                   </label>
                 ) : (
                   r.default_access_role_label && <p className="mt-1 text-xs text-ink-500">New logins start as {r.default_access_role_label}</p>
+                )}
+                {canRoles ? (
+                  <label className="mt-1 flex items-center gap-1.5 text-xs text-ink-500">
+                    Appraised
+                    <select
+                      className="rounded-md border border-mist-200 bg-surface px-1.5 py-0.5 text-xs text-ink-700 focus:outline-none"
+                      value={r.appraisal_cadence ?? ""}
+                      onChange={(e) => setCadence(r, e.target.value)}
+                    >
+                      <option value="">Every quarter</option>
+                      <option value="half">Every 6 months</option>
+                      <option value="year">Once a year</option>
+                    </select>
+                  </label>
+                ) : (
+                  r.appraisal_cadence && <p className="mt-1 text-xs text-ink-500">Appraised {r.appraisal_cadence === "year" ? "once a year" : "every 6 months"}</p>
                 )}
               </div>
               <div className="flex gap-2">
