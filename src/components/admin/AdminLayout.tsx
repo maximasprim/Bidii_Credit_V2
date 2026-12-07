@@ -212,7 +212,7 @@ export default function AdminLayout() {
 
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 w-64 shrink-0 overflow-y-auto border-r border-mist-200 px-3 py-4 transition-transform duration-200 lg:static lg:h-full lg:translate-x-0",
+            "fixed inset-y-0 left-0 z-50 w-64 shrink-0 overflow-y-auto overflow-x-hidden border-r border-mist-200 px-3 py-4 lg:w-52 lg:px-2 transition-transform duration-200 lg:static lg:h-full lg:translate-x-0",
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           )}
           style={{ backgroundColor: "var(--color-surface)" }}
@@ -256,9 +256,10 @@ export default function AdminLayout() {
                 to={tab.to}
                 end={tab.end}
                 onClick={() => setSidebarOpen(false)}
+                title={tab.label} // hover shows the full name when a long one is cut off with "…"
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-2.5 rounded-xl border-l-2 px-3 py-2.5 text-sm font-semibold transition-colors",
+                    "flex min-w-0 items-center gap-2.5 rounded-xl border-l-2 px-3 py-2.5 text-sm font-semibold transition-colors",
                     isActive ? "border-ember-500 text-ink-900" : "border-transparent text-ink-500 hover:text-ink-700"
                   )
                 }
@@ -273,7 +274,7 @@ export default function AdminLayout() {
                 }
               >
                 <tab.icon size={16} className="shrink-0" />
-                {tab.label}
+                <span className="min-w-0 flex-1 truncate">{tab.label}</span>
               </NavLink>
             ))}
           </nav>
@@ -281,7 +282,7 @@ export default function AdminLayout() {
 
         {/* relative: anything absolutely positioned inside a page (the hidden sr-only labels and file inputs) is contained and scrolls with this area, instead of landing far down the browser page and making it scroll too */}
         <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-8xl px-3 lg:px-2 py-2">
+          <div className="mx-auto max-w-8xl px-1 py-2">
             {showPerformanceTabs && <PerformanceTabs />}
             <Suspense fallback={<AdminPageLoader />}>
               <Outlet />

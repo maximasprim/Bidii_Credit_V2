@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, Trash2 } from "lucide-react";
+import { AlertCircle, Trash2, X } from "lucide-react";
 import { adminDelete, adminGet, adminPatch } from "../../lib/adminApi";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { usePageMeta } from "../../lib/usePageMeta";
@@ -30,44 +30,37 @@ const SUBJECTS = [
 ];
 
 /**
- * Shows a message clamped to 3 lines. If the text actually overflows, a
- * "Read more / Show less" toggle appears. Short messages render untouched.
+ * Shows a message clamped to 3 lines. If the text actually overflows, a "Read more" link appears
+ * that opens the full message in a window (onOpen). Short messages render untouched.
  * Preserves line breaks and wraps long unbroken strings (URLs, emails).
  */
-function ExpandableMessage({ text }: { text: string }) {
+function ExpandableMessage({ text, onOpen }: { text: string; onOpen: () => void }) {
   const ref = useRef<HTMLParagraphElement>(null);
-  const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
 
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const check = () => {
-      // Only measure while clamped; once expanded we keep the toggle visible.
-      if (!expanded) setOverflowing(el.scrollHeight > el.clientHeight + 1);
-    };
+    const check = () => setOverflowing(el.scrollHeight > el.clientHeight + 1);
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [text, expanded]);
+  }, [text]);
 
   return (
     <div>
-      <p
-        ref={ref}
-        className={`whitespace-pre-line break-words text-ink-700 ${expanded ? "" : "line-clamp-3"}`}
-      >
+      <p ref={ref} className="line-clamp-3 whitespace-pre-line break-words text-ink-700">
         {text}
       </p>
-      {(overflowing || expanded) && (
+      {overflowing && (
         <button
           type="button"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          className="mt-1 text-xs font-semibold text-ink-500 underline-offset-2 hover:text-ink-700 hover:underline"
+          onClick={onOpen}
+          aria-haspopup="dialog"
+          className="mt-1 text-xs font-semibold text-blue-500 underline-offset-2 hover:text-blue-700 hover:underline"
         >
-          {expanded ? "Show less" : "Read more"}
+          Read more
         </button>
       )}
     </div>
@@ -117,6 +110,77 @@ function DeleteButton({ name, busy, onClick }: { name: string; busy: boolean; on
   );
 }
 
+/** The whole message with all its details, in a window over the page. Closes with the X, Esc, the Close button or a click outside. */
+function MessageModal({
+  contact,
+  busy,
+  onClose,
+  onToggle,
+}: {
+  contact: Contact;
+  busy: boolean;
+  onClose: () => void;
+  onToggle: (handled: boolean) => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const row = "grid grid-cols-[5.5rem_1fr] gap-x-3 text-sm";
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Message from ${contact.name}`}
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-surface"
+      >
+        <div className="flex items-start justify-between gap-3 border-b border-mist-200 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="break-words text-base font-bold" style={{ color: "var(--color-ink-900)" }}>{contact.name}</h2>
+            <p className="mt-0.5 text-xs text-ink-500">{fmtDate(contact.created_at)}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <StatusBadge status={contact.subject} />
+            <button onClick={onClose} aria-label="Close" className="flex h-8 w-8 items-center justify-center rounded-full text-ink-500 hover:bg-mist-100">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4 overflow-y-auto px-5 py-4">
+          <div className="space-y-1.5">
+            <div className={row}>
+              <span className="text-ink-500">Email</span>
+              <a href={`mailto:${contact.email}`} className="break-all text-blue-500 hover:underline">{contact.email}</a>
+            </div>
+            <div className={row}>
+              <span className="text-ink-500">Phone</span>
+              <span className="text-ink-700">{contact.phone}</span>
+            </div>
+            <div className={row}>
+              <span className="text-ink-500">Status</span>
+              <span className="text-ink-700">{contact.handled_at ? `Handled ${fmtDate(contact.handled_at)}` : "Not handled yet"}</span>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-ink-500">Message</p>
+            <p className="whitespace-pre-line break-words rounded-xl bg-mist-50 p-3 text-sm text-ink-700">{contact.message}</p>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 border-t border-mist-200 px-5 py-3">
+          <HandledButton contact={contact} busy={busy} onToggle={onToggle} />
+          <button onClick={onClose} className="rounded-xl border border-mist-200 px-4 py-1.5 text-sm text-ink-700 hover:bg-mist-50">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminContacts() {
   usePageMeta("Contact Messages");
   const { role } = useAdminAuth();
@@ -128,6 +192,8 @@ export default function AdminContacts() {
   const [error, setError] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null); // the message shown in the window
+  const openContact = openId ? items.find((c) => c.id === openId) ?? null : null; // looked up live, so Mark handled updates it
 
   async function setHandled(id: string, handled: boolean) {
     setBusyId(id);
@@ -147,6 +213,7 @@ export default function AdminContacts() {
     try {
       await adminDelete(`/api/admin/contacts/${c.id}`);
       setItems((prev) => prev.filter((i) => i.id !== c.id));
+      setOpenId((cur) => (cur === c.id ? null : cur));
       setMeta((prev) => (prev ? { ...prev, total: Math.max(0, prev.total - 1) } : prev));
     } catch (err) {
       alert(err instanceof Error ? err.message : "Couldn't delete the message.");
@@ -222,7 +289,7 @@ export default function AdminContacts() {
                     <th className="px-4 py-3 font-medium">Message</th>
                     <th className="px-4 py-3 font-medium">Date</th>
                     <th className="px-4 py-3 font-medium">Handled</th>
-                    {isAdmin && <th className="px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
+                    {isAdmin && <th className="relative px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-mist-200">
@@ -236,7 +303,7 @@ export default function AdminContacts() {
                       </td>
                       <td className="px-4 py-3"><StatusBadge status={c.subject} /></td>
                       <td className="w-[28rem] max-w-md px-4 py-3">
-                        <ExpandableMessage text={c.message} />
+                        <ExpandableMessage text={c.message} onOpen={() => setOpenId(c.id)} />
                       </td>
                       <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(c.created_at)}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -271,7 +338,7 @@ export default function AdminContacts() {
                     <StatusBadge status={c.subject} />
                   </div>
 
-                  <ExpandableMessage text={c.message} />
+                  <ExpandableMessage text={c.message} onOpen={() => setOpenId(c.id)} />
 
                   <div className="text-xs text-ink-500">
                     <p className="break-all">{c.email}</p>
@@ -294,6 +361,15 @@ export default function AdminContacts() {
       </div>
 
       {meta && <Pagination meta={meta} onPageChange={setPage} />}
+
+      {openContact && (
+        <MessageModal
+          contact={openContact}
+          busy={busyId === openContact.id}
+          onClose={() => setOpenId(null)}
+          onToggle={(handled) => setHandled(openContact.id, handled)}
+        />
+      )}
     </div>
   );
 }

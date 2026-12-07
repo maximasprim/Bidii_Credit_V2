@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Download, ExternalLink, Loader2, MessageSquare, Phone, Search, Trash2, X } from "lucide-react";
+import { AlertCircle, ChevronDown, Download, ExternalLink, Loader2, MessageSquare, Phone, Search, Trash2, X } from "lucide-react";
 import { adminDelete, adminDownloadFile, adminGet, adminPatch, adminPost } from "../../lib/adminApi";
 import { usePageMeta } from "../../lib/usePageMeta";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
@@ -34,7 +34,25 @@ type LoanApplication = {
 
 type LoanListResponse = { items: LoanApplication[]; meta: PageMeta };
 
-type LoanOfficer = { id: string; username: string; role: string; branch_id?: string | null };
+type LoanOfficer = { id: string; username: string; full_name?: string | null; role: string; branch_id?: string | null };
+const personName = (p: { username: string; full_name?: string | null }) => p.full_name?.trim() || p.username;
+
+// A filter dropdown with one consistent look: custom chevron, and it stands out once a filter is applied.
+function FilterSelect({ value, onChange, label, active, children, className = "" }: { value: string; onChange: (v: string) => void; label: string; active: boolean; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`relative min-w-0 md:flex-1 ${className}`}>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+        className={`h-10 w-full min-w-0 cursor-pointer appearance-none rounded-xl border py-2 pl-3.5 pr-9 text-sm shadow-sm transition-colors hover:bg-mist-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900/20 ${active ? "border-ink-900/40 bg-mist-50 font-semibold text-ink-900" : "border-mist-200 bg-surface text-ink-700"}`}
+      >
+        {children}
+      </select>
+      <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-500" />
+    </div>
+  );
+}
 
 function formatAgentRole(role: string): string {
   return role.replace(/_/g, " ");
@@ -97,6 +115,7 @@ export default function AdminLoanApplications() {
   const [statusFilter, setStatusFilter] = useState("");
   const [productFilter, setProductFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState(""); // "" = all, "none" = no branch assigned, else a branch id
+  const [assigneeFilter, setAssigneeFilter] = useState(""); // "" = everyone, "none" = no officer assigned, else a person's id
   const [sortBy, setSortBy] = useState<SortKey>("newest");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState(""); // debounced copy that actually drives the request
@@ -131,6 +150,7 @@ export default function AdminLoanApplications() {
   if (statusFilter) qs.set("status", statusFilter);
   if (productFilter) qs.set("product_slug", productFilter);
   if (branchFilter) qs.set("branch_id", branchFilter);
+  if (assigneeFilter) qs.set("assignee_id", assigneeFilter);
   if (sortBy !== "newest") qs.set("sort", sortBy);
   const requestKey = qs.toString();
   const listKey = ["admin-loan-applications", requestKey] as const;
@@ -156,6 +176,28 @@ export default function AdminLoanApplications() {
     enabled: canAssign,
     staleTime: 5 * 60_000,
   });
+
+  // Branch office admins (admins only can list them) work the applications of the branches they manage, so they can be picked too.
+  const branchAdminsQuery = useQuery({
+    queryKey: ["admin-loan-branch-admins"],
+    queryFn: () => adminGet<{ items: LoanOfficer[] }>("/api/admin/users").then((r) => r.items.filter((u) => u.role === "branch_office_admin" && (u as { is_active?: boolean }).is_active !== false)),
+    enabled: role === "admin",
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  const byName = (a: LoanOfficer, b: LoanOfficer) => personName(a).localeCompare(personName(b));
+  const assigneeOfficers = [...(officersQuery.data ?? [])].sort(byName);
+  const assigneeBranchAdmins = [...(branchAdminsQuery.data ?? [])].sort(byName);
+  const filtersActive = !!(statusFilter || productFilter || branchFilter || assigneeFilter || searchInput);
+  function clearFilters() {
+    setStatusFilter("");
+    setProductFilter("");
+    setBranchFilter("");
+    setAssigneeFilter("");
+    setSearchInput("");
+    setSearch("");
+    setPage(1);
+  }
 
   const items = listQuery.data?.items ?? [];
   const meta = listQuery.data?.meta ?? null;
@@ -239,6 +281,7 @@ export default function AdminLoanApplications() {
     if (statusFilter) params.set("status", statusFilter);
     if (productFilter) params.set("product_slug", productFilter);
     if (branchFilter) params.set("branch_id", branchFilter);
+    if (assigneeFilter) params.set("assignee_id", assigneeFilter);
     if (search) params.set("q", search);
     return params;
   }
@@ -332,74 +375,80 @@ export default function AdminLoanApplications() {
 
   return (
     <div>
-      <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-        <div className="relative col-span-2 w-full sm:w-72">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" />
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search name, phone, ID, email…"
-            aria-label="Search loan applications"
-            className="w-full rounded-xl border border-mist-200 bg-surface py-2 pl-9 pr-3 text-sm text-ink-700 focus:outline-none"
-          />
+      <div className="mb-2 space-y-2.5">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-500" />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search name, phone, ID, email…"
+              aria-label="Search loan applications"
+              className="h-10 w-full rounded-xl border border-mist-200 bg-surface py-2 pl-10 pr-3 text-sm text-ink-700 shadow-sm focus:border-ink-900/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900/20"
+            />
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button
+              onClick={openColumnsModal}
+              disabled={exportingXlsx}
+              title="Export to Excel: choose the columns, then download every branch as a sheet in one .xlsx workbook"
+              aria-label="Export to Excel"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-mist-200 bg-surface text-ink-700 shadow-sm hover:bg-mist-50 disabled:opacity-50"
+            >
+              {exportingXlsx ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
+            </button>
+            <button
+              onClick={openShareModal}
+              disabled={exportingSheets}
+              title="Export to Google Sheets: a live sheet with a tab per branch, shared to an email you choose"
+              aria-label="Export to Google Sheets"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-mist-200 bg-surface text-ink-700 shadow-sm hover:bg-mist-50 disabled:opacity-50"
+            >
+              {exportingSheets ? <Loader2 size={16} className="animate-spin" /> : <ExternalLink size={16} />}
+            </button>
+          </div>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-          className="w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4"
-        >
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
-        </select>
-        <select
-          value={productFilter}
-          onChange={(e) => { setProductFilter(e.target.value); setPage(1); }}
-          className="w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4"
-        >
-          {PRODUCTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-        </select>
-        {canAssign && (
-          <select
-            value={branchFilter}
-            onChange={(e) => { setBranchFilter(e.target.value); setPage(1); }}
-            aria-label="Filter by branch"
-            className="w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4"
-          >
-            <option value="">All branches</option>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            <option value="none">No branch assigned</option>
-          </select>
-        )}
-        <select
-          value={sortBy}
-          onChange={(e) => { setSortBy(e.target.value as SortKey); setPage(1); }}
-          aria-label="Sort applications"
-          className={`${canAssign ? "" : "col-span-2 "}w-full min-w-0 rounded-xl border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none sm:w-auto sm:px-4`}
-        >
-          {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
-        </select>
 
-        <div className="col-span-2 grid grid-cols-2 gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:items-center">
-          <button
-            onClick={openColumnsModal}
-            disabled={exportingXlsx}
-            title="Choose which columns to include, then download every branch as a sheet in one .xlsx workbook"
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-mist-200 bg-surface px-3.5 py-2 text-sm text-ink-700 hover:bg-mist-50 disabled:opacity-50"
-          >
-            {exportingXlsx ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-            Export Excel
-          </button>
-          <button
-            onClick={openShareModal}
-            disabled={exportingSheets}
-            title="Create a live Google Sheet with a tab per branch, shared to an email you choose"
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-mist-200 bg-surface px-3.5 py-2 text-sm text-ink-700 hover:bg-mist-50 disabled:opacity-50"
-          >
-            {exportingSheets ? <Loader2 size={14} className="animate-spin" /> : <ExternalLink size={14} />}
-            <span className="sm:hidden">Google Sheets</span>
-            <span className="hidden sm:inline">Export to Google Sheets</span>
-          </button>
+        <div className="grid grid-cols-2 gap-2 md:flex md:flex-nowrap md:items-center">
+          <FilterSelect label="Filter by status" value={statusFilter} active={!!statusFilter} onChange={(v) => { setStatusFilter(v); setPage(1); }}>
+            <option value="">All statuses</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
+          </FilterSelect>
+          <FilterSelect label="Filter by product" value={productFilter} active={!!productFilter} onChange={(v) => { setProductFilter(v); setPage(1); }}>
+            {PRODUCTS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </FilterSelect>
+          {canAssign && (
+            <FilterSelect label="Filter by branch" value={branchFilter} active={!!branchFilter} onChange={(v) => { setBranchFilter(v); setPage(1); }}>
+              <option value="">All branches</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              <option value="none">No branch assigned</option>
+            </FilterSelect>
+          )}
+          {canAssign && (
+            <FilterSelect label="Filter by assignee" value={assigneeFilter} active={!!assigneeFilter} onChange={(v) => { setAssigneeFilter(v); setPage(1); }}>
+              <option value="">All assignees</option>
+              <option value="none">Unassigned (no officer)</option>
+              {assigneeOfficers.length > 0 && (
+                <optgroup label="Agents & loan officers">
+                  {assigneeOfficers.map((o) => <option key={o.id} value={o.id}>{personName(o)}</option>)}
+                </optgroup>
+              )}
+              {assigneeBranchAdmins.length > 0 && (
+                <optgroup label="Branch office admins">
+                  {assigneeBranchAdmins.map((o) => <option key={o.id} value={o.id}>{personName(o)}</option>)}
+                </optgroup>
+              )}
+            </FilterSelect>
+          )}
+          <FilterSelect label="Sort applications" value={sortBy} active={sortBy !== "newest"} className={canAssign ? "" : "col-span-2 md:col-span-1"} onChange={(v) => { setSortBy(v as SortKey); setPage(1); }}>
+            {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>Sort: {o.label}</option>)}
+          </FilterSelect>
+          {filtersActive && (
+            <button onClick={clearFilters} className="col-span-2 flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-sm font-medium text-ink-500 hover:bg-mist-50 hover:text-ink-900 md:col-span-1">
+              <X size={14} /> Clear filters
+            </button>
+          )}
         </div>
       </div>
 
@@ -431,7 +480,7 @@ export default function AdminLoanApplications() {
                 {canAssign && <th className="px-4 py-3 font-medium">Loan Officer</th>}
                 <th className="px-4 py-3 font-medium">Notes</th>
                 <th className="px-4 py-3 font-medium">Date</th>
-                {role === "admin" && <th className="px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
+                {role === "admin" && <th className="relative px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-mist-200">
@@ -515,7 +564,7 @@ export default function AdminLoanApplications() {
                     <button
                       onClick={() => setNotesFor(l)}
                       title={l.notes_count > 0 ? "View or add notes" : "Add a note"}
-                      className="flex items-center gap-1.5 rounded-lg border border-mist-200 bg-surface px-2.5 py-1.5 text-xs text-ink-700 hover:bg-mist-50"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-mist-200 bg-surface px-3 py-1.5 text-xs text-ink-700 hover:bg-mist-50"
                     >
                       <MessageSquare size={13} />
                       {l.notes_count > 0 ? `${l.notes_count} ${l.notes_count === 1 ? "note" : "notes"}` : "Add note"}

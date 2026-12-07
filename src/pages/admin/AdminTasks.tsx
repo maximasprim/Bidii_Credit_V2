@@ -562,7 +562,7 @@ export default function AdminTasks() {
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Progress</th>
                 <th className="px-4 py-3 font-medium">Due</th>
-                <th className="px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>
+                <th className="relative px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-mist-200">
