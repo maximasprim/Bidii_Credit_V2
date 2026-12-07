@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Download, ExternalLink, Loader2, MessageSquare, Phone, Search, X } from "lucide-react";
-import { adminDownloadFile, adminGet, adminPatch, adminPost } from "../../lib/adminApi";
+import { AlertCircle, Download, ExternalLink, Loader2, MessageSquare, Phone, Search, Trash2, X } from "lucide-react";
+import { adminDelete, adminDownloadFile, adminGet, adminPatch, adminPost } from "../../lib/adminApi";
 import { usePageMeta } from "../../lib/usePageMeta";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { getAllBranches } from "../../lib/branchesApi";
@@ -170,6 +170,19 @@ export default function AdminLoanApplications() {
     queryClient.setQueryData<LoanListResponse>(listKey, (old) =>
       old ? { ...old, items: old.items.map((i) => (i.id === id ? next(i) : i)) } : old
     );
+  }
+
+  async function deleteApplication(item: LoanApplication) {
+    if (!window.confirm(`Permanently delete ${item.full_name}'s application? Its notes and tasks are deleted too. This can't be undone.`)) return;
+    setUpdatingId(item.id);
+    try {
+      await adminDelete(`/api/admin/loan-applications/${item.id}`);
+      queryClient.invalidateQueries({ queryKey: ["admin-loan-applications"] });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Couldn't delete the application.");
+    } finally {
+      setUpdatingId(null);
+    }
   }
 
   async function updateStatus(id: string, status: string) {
@@ -418,6 +431,7 @@ export default function AdminLoanApplications() {
                 {canAssign && <th className="px-4 py-3 font-medium">Loan Officer</th>}
                 <th className="px-4 py-3 font-medium">Notes</th>
                 <th className="px-4 py-3 font-medium">Date</th>
+                {role === "admin" && <th className="px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-mist-200">
@@ -517,6 +531,19 @@ export default function AdminLoanApplications() {
                     )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(l.created_at)}</td>
+                  {role === "admin" && (
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => deleteApplication(l)}
+                        disabled={updatingId === l.id}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-mist-200 text-ink-700 hover:bg-mist-50 disabled:opacity-50"
+                        title="Delete permanently"
+                        aria-label={`Delete ${l.full_name}'s application`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

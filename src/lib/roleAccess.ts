@@ -83,6 +83,7 @@ export const MENU_REGISTRY: { path: string; label: string }[] = [
   { path: "/admin/role-permissions", label: "Roles & Permissions" },
   { path: "/admin/tasks", label: "Tasks" },
   { path: "/admin/training", label: "Training & Orientation" },
+  { path: "/admin/audit-trail", label: "Audit Trail" },
 ];
 
 const ALL_MENU_PATHS = MENU_REGISTRY.map((m) => m.path);

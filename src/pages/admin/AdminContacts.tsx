@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
-import { adminGet, adminPatch } from "../../lib/adminApi";
+import { AlertCircle, Trash2 } from "lucide-react";
+import { adminDelete, adminGet, adminPatch } from "../../lib/adminApi";
+import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { usePageMeta } from "../../lib/usePageMeta";
 import StatusBadge from "../../components/admin/StatusBadge";
 import Pagination, { type PageMeta } from "../../components/admin/Pagination";
@@ -102,8 +103,24 @@ function HandledButton({
   );
 }
 
+function DeleteButton({ name, busy, onClick }: { name: string; busy: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={busy}
+      title="Delete permanently"
+      aria-label={`Delete message from ${name}`}
+      className="flex h-8 w-8 items-center justify-center rounded-full border border-mist-200 text-ink-700 hover:bg-mist-50 disabled:opacity-50"
+    >
+      <Trash2 size={13} />
+    </button>
+  );
+}
+
 export default function AdminContacts() {
   usePageMeta("Contact Messages");
+  const { role } = useAdminAuth();
+  const isAdmin = role === "admin"; // only administrators may delete
   const [items, setItems] = useState<Contact[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [page, setPage] = useState(1);
@@ -119,6 +136,20 @@ export default function AdminContacts() {
       setItems((prev) => prev.map((c) => (c.id === id ? { ...c, handled_at: updated.handled_at ?? null } : c)));
     } catch (err) {
       alert(err instanceof Error ? err.message : "Couldn't update the message.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function onDelete(c: Contact) {
+    if (!confirm(`Permanently delete the message from ${c.name} (${c.email})? Its "reply" task is removed too. This can't be undone.`)) return;
+    setBusyId(c.id);
+    try {
+      await adminDelete(`/api/admin/contacts/${c.id}`);
+      setItems((prev) => prev.filter((i) => i.id !== c.id));
+      setMeta((prev) => (prev ? { ...prev, total: Math.max(0, prev.total - 1) } : prev));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Couldn't delete the message.");
     } finally {
       setBusyId(null);
     }
@@ -191,6 +222,7 @@ export default function AdminContacts() {
                     <th className="px-4 py-3 font-medium">Message</th>
                     <th className="px-4 py-3 font-medium">Date</th>
                     <th className="px-4 py-3 font-medium">Handled</th>
+                    {isAdmin && <th className="px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-mist-200">
@@ -214,6 +246,11 @@ export default function AdminContacts() {
                           onToggle={(handled) => setHandled(c.id, handled)}
                         />
                       </td>
+                      {isAdmin && (
+                        <td className="px-4 py-3">
+                          <DeleteButton name={c.name} busy={busyId === c.id} onClick={() => onDelete(c)} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -241,12 +278,13 @@ export default function AdminContacts() {
                     <p>{c.phone}</p>
                   </div>
 
-                  <div>
+                  <div className="flex items-center gap-2">
                     <HandledButton
                       contact={c}
                       busy={busyId === c.id}
                       onToggle={(handled) => setHandled(c.id, handled)}
                     />
+                    {isAdmin && <DeleteButton name={c.name} busy={busyId === c.id} onClick={() => onDelete(c)} />}
                   </div>
                 </li>
               ))}

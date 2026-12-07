@@ -35,17 +35,20 @@ type TaskUpdateRow = {
   progress: number | null;
   created_at: string;
 };
-type TaskDetail = Task & { updates: TaskUpdateRow[] };
+type LoanNote = { id: string; body: string; author_name: string; created_at: string };
+type TaskDetail = Task & { updates: TaskUpdateRow[]; loan_notes?: LoanNote[] };
 type Summary = {
   scope?: string;
   tasks: { by_status: Record<string, number>; total: number; open: number; overdue: number; due_soon: number; average_open_progress: number; percent_done: number };
   platform: Record<string, { by_status: Record<string, number>; total: number; open: number; percent_closed: number }>;
 };
-type Person = { user_id: string; username: string; role: string; open_tasks: number; in_progress: number; blocked: number; done: number; overdue: number; average_progress: number; open_loan_applications: number };
+type Person = { user_id: string; username: string; full_name?: string | null; role: string; open_tasks: number; in_progress: number; blocked: number; done: number; overdue: number; average_progress: number; open_loan_applications: number };
 type Workload = { people: Person[]; unassigned_open_tasks: number | null };
 type TeamAccess = { can_view: boolean; can_assign: boolean; team_size: number; members: { user_id: string; username: string; full_name: string }[] };
 type Assignment = { id: string; full_name: string; phone: string; product_name: string; tier_label: string; amount: number; status: string; created_at: string; link_path: string };
-type UserLite = { id: string; username: string; role: string; is_active: boolean };
+type UserLite = { id: string; username: string; full_name?: string | null; role: string; is_active: boolean };
+// People are easier to recognise by their full name; fall back to the username when there isn't one.
+const who = (p: { username: string; full_name?: string | null }) => p.full_name?.trim() || p.username;
 
 const STATUSES = ["todo", "in_progress", "blocked", "done", "cancelled"];
 const PRIORITIES = ["low", "medium", "high", "urgent"];
@@ -113,6 +116,17 @@ export default function AdminTasks() {
   const [openId, setOpenId] = useState<string | null>(null);
 
   const reload = useCallback(() => setReloadTick((n) => n + 1), []);
+
+  async function deleteTask(t: Task) {
+    const warning = t.auto ? "\n\nThis task was created by the system, so it comes back while the record behind it is still open. To clear it for good, close or delete that record instead." : "";
+    if (!window.confirm(`Delete "${t.title}"? This can't be undone.${warning}`)) return;
+    try {
+      await adminDelete(`/api/admin/tasks/${t.id}`);
+      reload();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Couldn't delete the task.");
+    }
+  }
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -342,8 +356,8 @@ export default function AdminTasks() {
             <select className={`${sel} sm:max-w-[12rem]`} value={assigneeFilter} onChange={(e) => { setAssigneeFilter(e.target.value); setPage(1); }}>
               <option value="">{tab === "team" ? "My whole team" : "Everyone"}</option>
               {tab === "team"
-                ? (teamAccess?.members ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{m.username}</option>)
-                : users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+                ? (teamAccess?.members ?? []).map((m) => <option key={m.user_id} value={m.user_id}>{who(m)}</option>)
+                : users.map((u) => <option key={u.id} value={u.id}>{who(u)}</option>)}
             </select>
           )}
           <label className="col-span-2 flex items-center gap-1.5 py-1 text-sm text-ink-700 sm:col-span-1 sm:py-0">
@@ -371,7 +385,7 @@ export default function AdminTasks() {
                     onClick={() => openPersonTasks(p.user_id)}
                     className="block w-full rounded-2xl border border-mist-200 bg-surface p-4 text-left hover:bg-mist-50"
                   >
-                    <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{p.username}</p>
+                    <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{who(p)}</p>
                     <p className="text-xs text-ink-500">{label(p.role)}</p>
                     <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
                       {[
@@ -420,7 +434,7 @@ export default function AdminTasks() {
                     title="Show this person's open tasks"
                   >
                     <td className="px-4 py-3">
-                      <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{p.username}</p>
+                      <p className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{who(p)}</p>
                       <p className="text-xs text-ink-500">{label(p.role)}</p>
                     </td>
                     <td className="tabular px-4 py-3">{p.open_tasks}</td>
@@ -539,7 +553,7 @@ export default function AdminTasks() {
               </li>
             ))}
           </ul>
-          <table className="hidden w-full min-w-[820px] text-left text-sm lg:table">
+          <table className="hidden w-full min-w-[860px] text-left text-sm lg:table">
             <thead className="text-xs text-ink-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Task</th>
@@ -548,6 +562,7 @@ export default function AdminTasks() {
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Progress</th>
                 <th className="px-4 py-3 font-medium">Due</th>
+                <th className="px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>
               </tr>
             </thead>
             <tbody className="divide-y divide-mist-200">
@@ -568,6 +583,21 @@ export default function AdminTasks() {
                   <td className="px-4 py-3"><ProgressBar value={t.progress} /></td>
                   <td className="px-4 py-3 whitespace-nowrap" style={{ color: t.is_overdue ? "#DC2626" : undefined }}>
                     {fmtDate(t.due_date)}{t.is_overdue ? " · overdue" : ""}
+                  </td>
+                  <td className="px-4 py-3">
+                    {t.can_delete && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void deleteTask(t);
+                        }}
+                        className="flex h-8 w-8 items-center justify-center rounded-full border border-mist-200 text-ink-700 hover:bg-mist-50"
+                        title="Delete task"
+                        aria-label={`Delete task ${t.title}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -655,12 +685,12 @@ function CreateModal({ isAdmin, users, teamMembers, onClose, onCreated }: { isAd
           {isAdmin ? (
             <select className={field} value={assignee} onChange={(e) => setAssignee(e.target.value)}>
               <option value="">Unassigned</option>
-              {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+              {users.map((u) => <option key={u.id} value={u.id}>{who(u)}</option>)}
             </select>
           ) : teamMembers.length > 0 ? (
             <select className={field} value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Assign to">
               <option value="">Assigned to me</option>
-              {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{m.username}</option>)}
+              {teamMembers.map((m) => <option key={m.user_id} value={m.user_id}>{who(m)}</option>)}
             </select>
           ) : (
             <p className="self-center text-xs text-ink-500">Assigned to you</p>
@@ -716,7 +746,8 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
   }
 
   async function remove() {
-    if (!window.confirm("Delete this task? This can't be undone.")) return;
+    const autoNote = task?.auto ? "\n\nThis task was created by the system, so it comes back while the record behind it is still open." : "";
+    if (!window.confirm(`Delete this task? This can't be undone.${autoNote}`)) return;
     setBusy(true);
     try {
       await adminDelete(`/api/admin/tasks/${id}`);
@@ -772,7 +803,7 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
                 <label className="mb-1 block text-xs text-ink-500">Reassign to</label>
                 <select className={`${field} w-full`} value={task.assigned_to_id ?? ""} disabled={busy} onChange={(e) => patch({ assigned_to_id: e.target.value || null })}>
                   <option value="">Unassigned</option>
-                  {users.map((u) => <option key={u.id} value={u.id}>{u.username}</option>)}
+                  {users.map((u) => <option key={u.id} value={u.id}>{who(u)}</option>)}
                 </select>
               </div>
             )}
@@ -790,6 +821,20 @@ function DetailDrawer({ id, users, onClose, onChanged }: { id: string; users: Us
                 Post update
               </button>
             </div>
+            )}
+
+            {task.loan_notes && task.loan_notes.length > 0 && (
+              <div>
+                <p className="mb-2 text-xs font-semibold text-ink-500">Notes on the loan application</p>
+                <ul className="space-y-2">
+                  {task.loan_notes.map((n) => (
+                    <li key={n.id} className="rounded-xl bg-mist-50 p-3 text-sm">
+                      <p className="text-xs text-ink-500">{n.author_name} · {new Date(n.created_at).toLocaleString("en-KE")}</p>
+                      <p className="whitespace-pre-wrap break-words text-ink-700">{n.body}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             <div>

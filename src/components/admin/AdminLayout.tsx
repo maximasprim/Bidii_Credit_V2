@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   ListChecks,
   GraduationCap,
+  ScrollText,
 } from "lucide-react";
 import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { useTheme } from "../../lib/useTheme";
@@ -52,6 +53,7 @@ const tabs = [
   { to: "/admin/performance-settings", label: "Performance Settings", icon: SlidersHorizontal },
   { to: "/admin/users", label: "System Users", icon: Users },
   { to: "/admin/role-permissions", label: "Roles & Permissions", icon: ShieldCheck },
+  { to: "/admin/audit-trail", label: "Audit Trail", icon: ScrollText },
 ];
 
 export default function AdminLayout() {
