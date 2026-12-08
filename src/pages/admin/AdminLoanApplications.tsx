@@ -67,6 +67,18 @@ const statusLabel = (s: string) => {
   const t = s.replace(/_/g, " ");
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
+// Border, background and text colour of a status dropdown, so applications are easy to tell apart at a glance.
+// Unknown/future statuses fall back to the neutral look the dropdown always had.
+const STATUS_TONES: Record<string, string> = {
+  pending: "border-amber-300 bg-amber-50 text-amber-800",
+  assigned: "border-blue-300 bg-blue-50 text-blue-800",
+  in_progress: "border-violet-300 bg-violet-50 text-violet-800",
+  contacted: "border-sky-300 bg-sky-50 text-sky-800",
+  approved: "border-green-300 bg-green-50 text-green-800",
+  declined: "border-red-300 bg-red-50 text-red-800",
+  withdrawn: "border-slate-300 bg-slate-100 text-slate-600",
+};
+const statusTone = (s: string) => STATUS_TONES[s] ?? "border-mist-200 bg-surface text-ink-700";
 
 // 0712 345 678 / 712345678 / +254712345678 -> +254712345678 so the phone's dialler always gets a valid number.
 function toTelHref(raw: string): string {
@@ -536,7 +548,7 @@ export default function AdminLoanApplications() {
                       value={l.status}
                       disabled={updatingId === l.id}
                       onChange={(e) => updateStatus(l.id, e.target.value)}
-                      className="rounded-lg border border-mist-200 bg-surface px-2 py-1.5 text-xs text-ink-700 focus:outline-none disabled:opacity-50"
+                      className={`rounded-lg border px-2 py-1.5 text-xs font-medium focus:outline-none disabled:opacity-50 ${statusTone(l.status)}`}
                     >
                       {statusOptions(l.status).map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                     </select>
@@ -639,7 +651,7 @@ export default function AdminLoanApplications() {
                       value={l.status}
                       disabled={updatingId === l.id}
                       onChange={(e) => updateStatus(l.id, e.target.value)}
-                      className="w-full min-w-0 rounded-lg border border-mist-200 bg-surface px-2 py-2 text-base text-ink-700 focus:outline-none disabled:opacity-50"
+                      className={`w-full min-w-0 rounded-lg border px-2 py-2 text-base font-medium focus:outline-none disabled:opacity-50 ${statusTone(l.status)}`}
                     >
                       {statusOptions(l.status).map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                     </select>
