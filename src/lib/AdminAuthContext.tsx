@@ -24,6 +24,10 @@ type AdminAuthContextValue = {
    * falls back to a static default for that window, see roleAccess.ts.
    */
   allowedMenus: string[] | null;
+  /** What this login may DO beyond opening menus (e.g. "loans.manage"); [] until known. Use can(key). */
+  abilities: string[];
+  /** True when this login has the ability (administrators have every one). The server checks it again on every request. */
+  can: (ability: string) => boolean;
    /**
    * False from the moment a stored session is found (page refresh) or a login starts until the
    * first permissions fetch has finished, whether it worked or failed. AdminLayout waits for it so
@@ -46,16 +50,19 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getAdminToken()));
   const [role, setRole] = useState(() => getCurrentAdminRole());
   const [allowedMenus, setAllowedMenus] = useState<string[] | null>(null);
+  const [abilities, setAbilities] = useState<string[]>([]);
   const [permissionsReady, setPermissionsReady] = useState(false);
 
   function fetchPermissions(): Promise<string[] | null> {
     return getMyPermissions()
       .then((res) => {
         setAllowedMenus(res.allowed_menus);
+        setAbilities(res.abilities ?? []);
         return res.allowed_menus;
       })
       .catch(() => {
         setAllowedMenus(null); // AdminLayout falls back to the static default on a fetch failure
+        setAbilities([]);
         return null;
       })
       .finally(() => setPermissionsReady(true));
@@ -155,25 +162,25 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AdminAuthContext.Provider 
-      value={{ isAuthenticated, role, login, logout, allowedMenus, permissionsReady, refreshPermissions: fetchPermissions }}
+      value={{ isAuthenticated, role, login, logout, allowedMenus, abilities, can: (a: string) => role === "admin" || abilities.includes(a), permissionsReady, refreshPermissions: fetchPermissions }}
     >
       {children}
       {isAuthenticated && secondsLeft !== null && (
-        <div className="pointer-events-none fixed inset-x-0 top-1.5 z-[100] flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 top-3 z-[100] flex justify-center px-4">
           <style>{`
             @keyframes bidii-session-in { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
             @media (prefers-reduced-motion: reduce) { .bidii-session-pill { animation: none !important; } }
           `}</style>
           <div
             role="alert"
-            className="bidii-session-pill pointer-events-auto flex items-center gap-3 rounded-full py-1 pl-1.5 pr-4 text-sm font-medium text-white shadow-lg ring-1 ring-white/15"
+            className="bidii-session-pill pointer-events-auto flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-4 text-sm font-medium text-white shadow-lg ring-1 ring-white/15"
             style={{ background: "var(--color-ink-900, #0f172a)", animation: "bidii-session-in .3s cubic-bezier(.2,.8,.2,1)" }}
           >
             <span className="relative grid h-8 w-8 place-items-center">
               <svg viewBox="0 0 32 32" className="absolute inset-0 -rotate-90" aria-hidden="true">
                 <circle cx="16" cy="16" r="13" fill="none" stroke="rgba(255,255,255,.2)" strokeWidth="3" />
                 <circle
-                  cx="16" cy="16" r="13" fill="none" stroke="#fb6f24" strokeWidth="3" strokeLinecap="round"
+                  cx="16" cy="16" r="13" fill="none" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round"
                   strokeDasharray={2 * Math.PI * 13}
                   strokeDashoffset={2 * Math.PI * 13 * (1 - secondsLeft / 30)}
                   style={{ transition: "stroke-dashoffset 1s linear" }}
@@ -181,9 +188,9 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
               </svg>
               <span className="text-xs font-bold tabular-nums">{secondsLeft}</span>
             </span>
-            {/* <span>Signing out soon due to inactivity</span> */}
+            <span>Signing out soon due to inactivity</span>
             <span className="text-white/60">·</span>
-            <span className="text-amber-500">Click to stay</span>
+            <span className="text-amber-300">Click to stay</span>
           </div>
         </div>
       )}
@@ -197,51 +204,3 @@ export function useAdminAuth() {
   return ctx;
 }
 
-
-// import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-// import {
-//   adminLogin,
-//   clearAdminToken,
-//   getAdminToken,
-//   onAdminSessionExpired,
-//   setAdminToken,
-// } from "./adminApi";
-
-// type AdminAuthContextValue = {
-//   isAuthenticated: boolean;
-//   login: (username: string, password: string) => Promise<void>;
-//   logout: () => void;
-// };
-
-// const AdminAuthContext = createContext<AdminAuthContextValue | null>(null);
-
-// export function AdminAuthProvider({ children }: { children: ReactNode }) {
-//   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getAdminToken()));
-
-//   useEffect(() => {
-//     return onAdminSessionExpired(() => setIsAuthenticated(false));
-//   }, []);
-
-//   async function login(username: string, password: string) {
-//     const { access_token } = await adminLogin(username, password);
-//     setAdminToken(access_token);
-//     setIsAuthenticated(true);
-//   }
-
-//   function logout() {
-//     clearAdminToken();
-//     setIsAuthenticated(false);
-//   }
-
-//   return (
-//     <AdminAuthContext.Provider value={{ isAuthenticated, login, logout }}>
-//       {children}
-//     </AdminAuthContext.Provider>
-//   );
-// }
-
-// export function useAdminAuth() {
-//   const ctx = useContext(AdminAuthContext);
-//   if (!ctx) throw new Error("useAdminAuth must be used within an AdminAuthProvider");
-//   return ctx;
-// }

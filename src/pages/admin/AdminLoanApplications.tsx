@@ -107,8 +107,10 @@ function fmtDate(iso: string) {
 
 export default function AdminLoanApplications() {
   usePageMeta("Loan Applications");
-  const { role } = useAdminAuth();
-  const canAssign = role === "admin" || role === "branch_office_admin";
+  const { role, can } = useAdminAuth();
+  // Admin and branch office admins work this page; so does a custom role that was given "Work on loan applications".
+  const canAssign = role === "admin" || role === "branch_office_admin" || can("loans.manage");
+  const canDelete = can("loans.delete"); // administrators, or a custom role given "Delete loan applications"
 
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
@@ -180,8 +182,8 @@ export default function AdminLoanApplications() {
   // Branch office admins (admins only can list them) work the applications of the branches they manage, so they can be picked too.
   const branchAdminsQuery = useQuery({
     queryKey: ["admin-loan-branch-admins"],
-    queryFn: () => adminGet<{ items: LoanOfficer[] }>("/api/admin/users").then((r) => r.items.filter((u) => u.role === "branch_office_admin" && (u as { is_active?: boolean }).is_active !== false)),
-    enabled: role === "admin",
+    queryFn: () => adminGet<LoanOfficer[]>("/api/admin/loan-applications/branch-officers?include_branch_admins=true").then((list) => list.filter((u) => u.role === "branch_office_admin")),
+    enabled: canAssign && role !== "branch_office_admin",
     staleTime: 5 * 60_000,
     retry: false,
   });
@@ -241,7 +243,7 @@ export default function AdminLoanApplications() {
 
   function officersFor(item: LoanApplication): LoanOfficer[] {
     if (!officers) return [];
-    return role === "admin" ? officers : officers.filter((o) => o.branch_id === item.assigned_branch_id);
+    return role !== "branch_office_admin" ? officers : officers.filter((o) => o.branch_id === item.assigned_branch_id);
   }
 
   async function assignOfficer(item: LoanApplication, officerId: string) {
@@ -375,7 +377,7 @@ export default function AdminLoanApplications() {
 
   return (
     <div>
-      <div className="mb-2 space-y-2.5">
+      <div className="mb-2 space-y-2">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-500" />
@@ -480,7 +482,7 @@ export default function AdminLoanApplications() {
                 {canAssign && <th className="px-4 py-3 font-medium">Loan Officer</th>}
                 <th className="px-4 py-3 font-medium">Notes</th>
                 <th className="px-4 py-3 font-medium">Date</th>
-                {role === "admin" && <th className="relative px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
+                {canDelete && <th className="relative px-4 py-3 font-medium"><span className="sr-only">Delete</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-mist-200">
@@ -580,7 +582,7 @@ export default function AdminLoanApplications() {
                     )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-ink-500">{fmtDate(l.created_at)}</td>
-                  {role === "admin" && (
+                  {canDelete && (
                     <td className="px-4 py-3">
                       <button
                         onClick={() => deleteApplication(l)}

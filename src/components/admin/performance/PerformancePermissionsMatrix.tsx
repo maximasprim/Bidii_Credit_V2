@@ -77,7 +77,7 @@ export default function PerformancePermissionsMatrix({ initial }: { initial: Per
           see (their team, their branch) still comes from the reporting structure. A tick for a role applies to everyone with that role, across
           the whole organisation. The <strong>Line managers</strong> column is different: a tick there lets anyone who manages people or a branch do
           it for their own team only, never anyone else and never themselves. Only actions that make sense for one person at a time can be
-          given to line managers; the rest are locked. Changes take effect on the next action. Administrators always have every permission.
+          given to line managers; the rest are locked. 
         </p>
         <p className="mt-1 text-xs text-ink-500">
           <span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-500 align-middle" aria-hidden="true" /> Changed from the default.{" "}

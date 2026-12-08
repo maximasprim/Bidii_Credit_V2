@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { AlertCircle, Check, Plus, RotateCcw, Save, Trash2, Users } from "lucide-react";
 import { ApiError } from "../../lib/api";
 import { getPermissionMatrix, type PermissionMatrix } from "../../lib/performancePermissionsApi";
+import { getPerformanceRoles, type PerformanceRole } from "../../lib/performanceApi";
 import {
   createRole,
   deleteRole,
   getAllRolePermissions,
   updateRole,
   updateRolePermissions,
+  type Ability,
   type LoanView,
   type RolePermissionItem,
   type RolePermissionsData,
@@ -133,8 +135,7 @@ export default function AdminRolePermissions() {
           Roles & Permissions
         </h1>
         <p className="text-sm text-ink-500">
-          Choose which dashboard menus each role can see. Changes take effect the next time that admin loads a page -
-          no need for them to log out and back in.
+          Choose which dashboard menus each role can see. Changes take effect the next time that admin loads a page.
         </p>
         <p className="mt-1 text-xs text-ink-500">
           Turning off <b>Tasks</b> for a role only hides that page: tasks are still created for those people automatically (new loans, reviews, appraisals…),
@@ -149,7 +150,7 @@ export default function AdminRolePermissions() {
         </div>
       )}
 
-      {!loading && data && <NewRolePanel roles={data.items} onCreated={rolesChanged} />}
+      {!loading && data && <NewRolePanel roles={data.items} abilities={data.abilities ?? []} onCreated={rolesChanged} />}
 
       {loading ? (
         <p className="text-sm text-ink-500">Loading…</p>
@@ -236,7 +237,7 @@ export default function AdminRolePermissions() {
       ) : null}
 
       {!loading && data && data.items.some((i) => i.is_custom) && (
-        <CustomRolesManager items={data.items.filter((i) => i.is_custom)} onChanged={rolesChanged} />
+        <CustomRolesManager items={data.items.filter((i) => i.is_custom)} abilities={data.abilities ?? []} onChanged={rolesChanged} />
       )}
 
       {!loading && matrixError && (
@@ -252,34 +253,91 @@ export default function AdminRolePermissions() {
 
 const LOAN_VIEW_OPTIONS: { value: LoanView; label: string; hint: string }[] = [
   { value: "none", label: "No loan applications", hint: "The Loan Applications page stays empty for this role." },
-  { value: "own_branch", label: "Their own branch's applications", hint: "Needs a branch set on each person's login. Read-only." },
-  { value: "all", label: "All applications", hint: "Read-only: they can see every application but not change or assign any." },
+  { value: "own_branch", label: "Their own branch's applications", hint: "Needs a branch set on each person's login. Read-only unless \"Work on loan applications\" is ticked below." },
+  { value: "all", label: "All applications", hint: "Read-only unless \"Work on loan applications\" is ticked below." },
 ];
 
 const inputCls = "w-full rounded-lg border border-mist-200 bg-white px-3 py-2 text-sm outline-none focus:border-ember-500";
 
 /** "New role": name it, optionally start from an existing role, then tick its menus and permissions in the tables below. */
-function NewRolePanel({ roles, onCreated }: { roles: RolePermissionItem[]; onCreated: () => void }) {
+/** Tick-boxes for the extra things a custom role may DO (beyond opening menus). Risky ones are marked. */
+function AbilityPicker({ abilities, value, onChange }: { abilities: Ability[]; value: string[]; onChange: (next: string[]) => void }) {
+  if (abilities.length === 0) return null;
+  const groups = Array.from(new Set(abilities.map((a) => a.group)));
+  const toggleOne = (key: string) => onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key]);
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-xs font-medium text-ink-700">What this role may do (on top of the menus it can open)</legend>
+      {groups.map((g) => (
+        <div key={g} className="rounded-xl border border-mist-200 p-3">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-500">{g}</p>
+          <div className="space-y-2">
+            {abilities.filter((a) => a.group === g).map((a) => (
+              <label key={a.key} className="flex cursor-pointer items-start gap-2.5 text-xs text-ink-700">
+                <input type="checkbox" checked={value.includes(a.key)} onChange={() => toggleOne(a.key)} className="mt-0.5" />
+                <span>
+                  <span className="font-semibold" style={{ color: "var(--color-ink-900)" }}>{a.label}</span>
+                  {a.sensitive && <span className="ml-1.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">Cannot be undone</span>}
+                  <span className="mt-0.5 block text-ink-500">{a.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+function NewRolePanel({ roles, abilities, onCreated }: { roles: RolePermissionItem[]; abilities: Ability[]; onCreated: () => void }) {
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [description, setDescription] = useState("");
   const [copyFrom, setCopyFrom] = useState("");
   const [loanView, setLoanView] = useState<LoanView>("none");
+  const [picked, setPicked] = useState<string[]>([]);
+  // The role's name can be picked from the job roles already set up in Staff Performance, or typed when it is something else.
+  const [jobRoles, setJobRoles] = useState<PerformanceRole[]>([]);
+  const [nameChoice, setNameChoice] = useState(""); // "" = nothing picked yet, "__other__" = typing a name, else a job role id
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || jobRoles.length > 0) return;
+    getPerformanceRoles(false)
+      .then((d) => setJobRoles(d.items.filter((r) => r.is_active)))
+      .catch(() => {}); // optional: without it (or with Staff Performance off) the name is simply typed, as before
+  }, [open, jobRoles.length]);
+  const taken = new Set(roles.map((r) => (r.label ?? r.role).trim().toLowerCase()));
+  const jobChoices = jobRoles.filter((j) => !taken.has(j.name.trim().toLowerCase()));
+  const showPicker = jobChoices.length > 0;
+  function chooseName(value: string) {
+    setNameChoice(value);
+    if (value === "__other__" || value === "") {
+      setLabel("");
+      return;
+    }
+    const job = jobChoices.find((j) => j.id === value);
+    if (job) {
+      setLabel(job.name);
+      setDescription((d) => d || job.description || "");
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const res = await createRole({ label: label.trim(), description: description.trim() || null, copy_from: copyFrom || null, loan_view: loanView });
+      const res = await createRole({ label: label.trim(), description: description.trim() || null, copy_from: copyFrom || null, loan_view: loanView, abilities: picked });
       setCreated(res.data.label ?? label.trim());
       setLabel("");
       setDescription("");
       setCopyFrom("");
       setLoanView("none");
+      setPicked([]);
+      setNameChoice("");
       setOpen(false);
       onCreated();
     } catch (err) {
@@ -324,7 +382,21 @@ function NewRolePanel({ roles, onCreated }: { roles: RolePermissionItem[]; onCre
         <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-ink-700">
             Role name
-            <input value={label} onChange={(e) => setLabel(e.target.value)} required minLength={2} maxLength={80} placeholder="e.g. Customer Service" className={`${inputCls} mt-1`} />
+            {showPicker && (
+              <select value={nameChoice} onChange={(e) => chooseName(e.target.value)} className={`${inputCls} mt-1`} aria-label="Pick a job role for the name">
+                <option value="">Pick a job role…</option>
+                {jobChoices.map((j) => (
+                  <option key={j.id} value={j.id}>{j.name}{j.department ? ` · ${j.department}` : ""}</option>
+                ))}
+                <option value="__other__">Something else (type a name)…</option>
+              </select>
+            )}
+            {(!showPicker || nameChoice === "__other__") && (
+              <input value={label} onChange={(e) => setLabel(e.target.value)} required minLength={2} maxLength={80} placeholder="e.g. Customer Service" autoFocus={showPicker} className={`${inputCls} mt-1`} />
+            )}
+            {showPicker && nameChoice !== "" && nameChoice !== "__other__" && (
+              <span className="mt-1 block font-normal text-ink-500">Named after the job role. Job roles come from Staff Performance; this only creates the dashboard access role.</span>
+            )}
           </label>
           <label className="text-xs font-medium text-ink-700">
             Start from (optional)
@@ -352,6 +424,9 @@ function NewRolePanel({ roles, onCreated }: { roles: RolePermissionItem[]; onCre
             </select>
             <span className="mt-1 block font-normal text-ink-500">{LOAN_VIEW_OPTIONS.find((o) => o.value === loanView)?.hint}</span>
           </label>
+          <div className="sm:col-span-2">
+            <AbilityPicker abilities={abilities} value={picked} onChange={setPicked} />
+          </div>
           {error && (
             <p className="flex items-center gap-1.5 text-xs text-red-500 sm:col-span-2">
               <AlertCircle size={13} /> {error}
@@ -372,37 +447,60 @@ function NewRolePanel({ roles, onCreated }: { roles: RolePermissionItem[]; onCre
 }
 
 /** Rename / describe / set the loan view of, or delete, the roles an admin created. Built-in roles never appear here. */
-function CustomRolesManager({ items, onChanged }: { items: RolePermissionItem[]; onChanged: () => void }) {
+function CustomRolesManager({ items, abilities, onChanged }: { items: RolePermissionItem[]; abilities: Ability[]; onChanged: () => void }) {
+  // Pick the role to edit from a dropdown; its settings (name, description, loan view, abilities) show underneath.
+  const [selected, setSelected] = useState<string>("");
+  const current = items.find((i) => i.role === selected) ?? items[0];
   return (
     <div className="rounded-2xl border border-mist-200 bg-surface p-5">
       <h2 className="text-sm font-semibold" style={{ color: "var(--color-ink-900)" }}>
         Roles you created
       </h2>
-      <p className="mb-3 text-xs text-ink-500">Menus and Staff Performance permissions are ticked in the tables. Here you can rename a role, change what loans it sees, or delete it once nobody uses it.</p>
-      <div className="divide-y divide-mist-200">
-        {items.map((item) => (
-          <CustomRoleRow key={`${item.role}:${item.label}:${item.loan_view}:${item.description}`} item={item} onChanged={onChanged} />
-        ))}
-      </div>
+      <p className="mb-3 text-xs text-ink-500">Menus and Staff Performance permissions are ticked in the tables. Choose a role here to rename it, change what loans it sees, set what it may do, or delete it once nobody uses it.</p>
+      {current && (
+        <>
+          <div className="divide-y divide-mist-200">
+            <CustomRoleRow
+              key={`${current.role}:${current.label}:${current.loan_view}:${current.description}:${(current.abilities ?? []).join(",")}`}
+              item={current}
+              abilities={abilities}
+              onChanged={onChanged}
+              picker={
+                <label className="text-xs font-medium text-ink-700">
+                  Role to edit
+                  <select value={current.role} onChange={(e) => setSelected(e.target.value)} className={`${inputCls} mt-1`}>
+                    {items.map((i) => (
+                      <option key={i.role} value={i.role}>
+                        {i.label ?? i.role} · {i.user_count ?? 0} {(i.user_count ?? 0) === 1 ? "login" : "logins"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              }
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function CustomRoleRow({ item, onChanged }: { item: RolePermissionItem; onChanged: () => void }) {
+function CustomRoleRow({ item, abilities, onChanged, picker }: { item: RolePermissionItem; abilities: Ability[]; onChanged: () => void; picker?: React.ReactNode }) {
   const [label, setLabel] = useState(item.label ?? item.role);
   const [description, setDescription] = useState(item.description ?? "");
   const [loanView, setLoanView] = useState<LoanView>((item.loan_view as LoanView) ?? "none");
+  const [picked, setPicked] = useState<string[]>(item.abilities ?? []);
   const [busy, setBusy] = useState<"save" | "delete" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const inUse = (item.user_count ?? 0) > 0;
-  const dirty = label.trim() !== (item.label ?? "") || description.trim() !== (item.description ?? "") || loanView !== (item.loan_view ?? "none");
+  const dirty = label.trim() !== (item.label ?? "") || description.trim() !== (item.description ?? "") || loanView !== (item.loan_view ?? "none") || [...picked].sort().join() !== [...(item.abilities ?? [])].sort().join();
 
   async function save() {
     setBusy("save");
     setError(null);
     try {
-      await updateRole(item.role, { label: label.trim(), description: description.trim() || null, loan_view: loanView });
+      await updateRole(item.role, { label: label.trim(), description: description.trim() || null, loan_view: loanView, abilities: picked });
       setSaved(true);
       onChanged();
     } catch (err) {
@@ -426,9 +524,10 @@ function CustomRoleRow({ item, onChanged }: { item: RolePermissionItem; onChange
   }
 
   return (
-    <div className="grid gap-2 py-3 sm:grid-cols-[1fr_1.4fr_1fr_auto] sm:items-start">
+    <div className={`grid gap-2 py-3 sm:items-start ${picker ? "lg:grid-cols-[1.2fr_1fr_1.2fr_1.1fr_auto] sm:grid-cols-2" : "sm:grid-cols-[1fr_1.4fr_1fr_auto]"}`}>
+      {picker}
       <label className="text-xs font-medium text-ink-700">
-        Name
+        Name (type to rename)
         <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} className={`${inputCls} mt-1`} />
       </label>
       <label className="text-xs font-medium text-ink-700">
@@ -445,7 +544,7 @@ function CustomRoleRow({ item, onChanged }: { item: RolePermissionItem; onChange
           ))}
         </select>
       </label>
-      <div className="flex items-center gap-2 sm:pt-5">
+      <div className="flex items-center gap-2 sm:col-span-2 sm:pt-5 lg:col-span-1">
         <button onClick={save} disabled={!dirty || busy !== null || label.trim().length < 2} className="flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--color-ember-500)" }}>
           {saved && !dirty ? <><Check size={12} /> Saved</> : <><Save size={12} /> {busy === "save" ? "Saving…" : "Save"}</>}
         </button>
@@ -458,10 +557,15 @@ function CustomRoleRow({ item, onChanged }: { item: RolePermissionItem; onChange
           <Trash2 size={12} />
         </button>
       </div>
-      <p className="flex items-center gap-1.5 text-xs text-ink-500 sm:col-span-4">
+      {abilities.length > 0 && (
+        <div className="col-span-full">
+          <AbilityPicker abilities={abilities} value={picked} onChange={setPicked} />
+        </div>
+      )}
+      <p className="flex items-center gap-1.5 text-xs text-ink-500 col-span-full">
         <Users size={12} /> {item.user_count ?? 0} {item.user_count === 1 ? "login uses" : "logins use"} this role
       </p>
-      {error && <p className="text-xs text-red-500 sm:col-span-4">{error}</p>}
+      {error && <p className="text-xs text-red-500 col-span-full">{error}</p>}
     </div>
   );
 }

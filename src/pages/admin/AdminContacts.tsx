@@ -183,8 +183,8 @@ function MessageModal({
 
 export default function AdminContacts() {
   usePageMeta("Contact Messages");
-  const { role } = useAdminAuth();
-  const isAdmin = role === "admin"; // only administrators may delete
+  const { can } = useAdminAuth();
+  const isAdmin = can("contacts.delete"); // administrators, or a custom role given "Delete contact messages"
   const [items, setItems] = useState<Contact[]>([]);
   const [meta, setMeta] = useState<PageMeta | null>(null);
   const [page, setPage] = useState(1);
