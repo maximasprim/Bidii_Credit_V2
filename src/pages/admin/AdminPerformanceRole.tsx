@@ -115,6 +115,12 @@ export default function AdminPerformanceRole() {
   const respTotal = total(jd.responsibilities.map((r) => r.weight_pct));
   const kpiTotal = total(draft.kpis.map((k) => k.weight));
   const fullChain = [...draft.chain, ...(draft.ceo ? ["ceo"] : [])];
+  // A KPI may only measure a responsibility that is in this JD (the server enforces it). After an import the old links can point at
+  // titles that no longer exist, so say so up front instead of failing at Save.
+  const respTitles = new Set(jd.responsibilities.map((r) => r.title.trim()).filter(Boolean));
+  const isOrphan = (k: Kpi) => !!k.jd_section && !respTitles.has(k.jd_section.trim());
+  const orphanCount = draft.kpis.filter(isOrphan).length;
+  const showKpiTable = () => document.getElementById("kpi-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   async function onFile(file: File | undefined, mode: "layout" | "ai") {
     if (!file) return;
@@ -155,8 +161,13 @@ export default function AdminPerformanceRole() {
 
   async function onSave() {
     if (!draft) return;
-    setBusy(true);
     setMsg(null);
+    if (orphanCount > 0) {
+      setMsg({ ok: false, text: `${orphanCount} KPI${orphanCount === 1 ? "" : "s"} measure a responsibility that is not in this JD. Choose the right one under "Measures responsibility" in the KPI table, or use Suggest KPIs (no AI).` });
+      showKpiTable();
+      return;
+    }
+    setBusy(true);
     try {
       const saved = await saveRoleJD(roleId, {
         jd: draft.jd,
@@ -443,8 +454,30 @@ export default function AdminPerformanceRole() {
           <p className="text-xs text-ink-500">These are not printed on the JD. They decide how this role is scored and how its appraisal form works.</p>
         </div>
 
-        <section className={card}>
+        <section id="kpi-table" className={`${card} scroll-mt-4`}>
           <h2 className="mb-1 font-display text-sm font-bold" style={heading}>KPIs</h2>
+          {orphanCount > 0 && (
+            <div role="alert" className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <p className="font-semibold">
+                {orphanCount} KPI{orphanCount === 1 ? " measures" : "s measure"} a responsibility that is no longer in this JD.
+              </p>
+              <p className="mt-1">
+                Pick the right responsibility for each highlighted row under "Measures responsibility", or rebuild the KPIs from the JD's responsibilities (this replaces all KPIs below, and nothing is saved until you press Save).
+              </p>
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="mt-2 rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-red-700"
+                  disabled={busy || jd.responsibilities.length === 0}
+                  onClick={() => {
+                    if (window.confirm("Replace all the KPIs below with ones built from this JD's responsibilities?")) void onSuggest(false);
+                  }}
+                >
+                  Suggest KPIs (no AI)
+                </button>
+              )}
+            </div>
+          )}
           <p className="mb-3 text-xs text-ink-500">How the role is scored. Weights must total 100. Leave the key empty to generate it from the name.</p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
@@ -458,7 +491,7 @@ export default function AdminPerformanceRole() {
               </thead>
               <tbody>
                 {draft.kpis.map((k, i) => (
-                  <tr key={i} className="border-t border-mist-200 align-top">
+                  <tr key={i} className={`border-t border-mist-200 align-top ${isOrphan(k) ? "bg-red-50/60" : ""}`}>
                     <td className="py-2 pr-2">
                       <input aria-label={`KPI ${i + 1} name`} className={input} value={k.label} disabled={readOnly} maxLength={200} onChange={(e) => setKpi(i, { label: e.target.value })} />
                       {k.key && <span className="mt-0.5 block text-[10px] text-ink-400">{k.key}</span>}
@@ -484,8 +517,9 @@ export default function AdminPerformanceRole() {
                       <input aria-label={`KPI ${i + 1} cap`} type="number" placeholder="org" className={`${input} w-20`} value={k.cap_pct ?? ""} disabled={readOnly} onChange={(e) => setKpi(i, { cap_pct: e.target.value === "" ? null : Number(e.target.value) })} />
                     </td>
                     <td className="py-2 pr-2">
-                      <select aria-label={`KPI ${i + 1} responsibility`} className={input} value={k.jd_section ?? ""} disabled={readOnly} onChange={(e) => setKpi(i, { jd_section: e.target.value || null })}>
+                      <select aria-label={`KPI ${i + 1} responsibility`} aria-invalid={isOrphan(k)} className={`${input} ${isOrphan(k) ? "border-red-400" : ""}`} value={k.jd_section ?? ""} disabled={readOnly} onChange={(e) => setKpi(i, { jd_section: e.target.value || null })}>
                         <option value="">(none)</option>
+                        {isOrphan(k) && <option value={k.jd_section ?? ""}>Not in this JD: {k.jd_section}</option>}
                         {jd.responsibilities.filter((r) => r.title.trim()).map((r) => <option key={r.title} value={r.title}>{r.title}</option>)}
                       </select>
                     </td>
