@@ -184,7 +184,7 @@ export default function RatingScaleEditor() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section className={card}>
         <h2 className="mb-1 font-display text-sm font-bold" style={heading}>Rating scales (history)</h2>
         <p className="mb-4 text-xs text-ink-500">

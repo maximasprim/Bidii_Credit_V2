@@ -14,6 +14,8 @@ export type PerformanceConfig = {
   sales_entry_window_days: number;
   ramp_up_months: number;
   show_peer_rankings: boolean;
+  /** Job-role ids allowed to see the leaderboard when peer rankings are on; empty = every job role. */
+  leaderboard_roles?: string[];
   rating_authority: "manager" | "average";
   achievement_cap_pct: number;
   competency_share_pct: number;
@@ -205,7 +207,13 @@ export type JobDescription = {
   mandates: string;
   planning: string;
   relationships: string;
+  /** Reporting relationships ("jobs that report to this position"). Absent on job descriptions saved before this field existed. */
+  reporting?: string;
+  /** Acceptance statement printed above the job holder's signature line. Empty = the standard wording. */
+  acceptance?: string;
+  /** Minimum qualifications; "Experience and skills" is `skills`. */
   qualifications: string[];
+  skills?: string[];
   competencies: JDCompetency[];
   approvals: string[];
   objective_rows: string[];
@@ -276,12 +284,16 @@ export const getRoleJD = (roleId: string, version?: number) =>
   adminGet<RoleVersion>(version ? `${BASE}/roles/${roleId}/versions/${version}` : `${BASE}/roles/${roleId}/jd`);
 export const getRoleVersions = (roleId: string) => adminGet<{ items: VersionSummary[] }>(`${BASE}/roles/${roleId}/versions`);
 export const saveRoleJD = (roleId: string, payload: RoleVersionSave) => adminPut<RoleVersion>(`${BASE}/roles/${roleId}/jd`, payload);
-export const suggestKpis = (responsibilities: JDResponsibility[], regenerate = false) =>
-  adminPost<KpiSuggestion>(`${BASE}/ai/suggest-kpis`, { responsibilities, regenerate });
+/** `useAi` false builds the proposal from the responsibilities alone: nothing is sent to an AI provider. */
+export const suggestKpis = (responsibilities: JDResponsibility[], regenerate = false, useAi = true) =>
+  adminPost<KpiSuggestion>(`${BASE}/ai/suggest-kpis`, { responsibilities, regenerate, use_ai: useAi });
 
-/** Sends the raw file as the request body (no multipart); the server decides the type from the bytes. */
-export async function extractJD(file: File): Promise<JDExtract> {
-  const response = await fetch(`${API_BASE_URL}${BASE}/ai/extract-jd?filename=${encodeURIComponent(file.name)}`, {
+/**
+ * Sends the raw file as the request body (no multipart); the server decides the type from the bytes.
+ * mode "layout": read a Word JD in the company layout directly - never AI. "ai": always AI. "auto": layout if it fits, else AI.
+ */
+export async function extractJD(file: File, mode: "auto" | "layout" | "ai" = "auto"): Promise<JDExtract> {
+  const response = await fetch(`${API_BASE_URL}${BASE}/ai/extract-jd?filename=${encodeURIComponent(file.name)}&mode=${mode}`, {
     method: "POST",
     headers: { Authorization: `Bearer ${getAdminToken() ?? ""}` },
     body: file,
@@ -931,6 +943,17 @@ export const getExtractionReview = (id: string) => adminGet<ExtractionReview>(`$
 export const confirmExtraction = (id: string, body: ReviewedValues) => adminPost<{ message: string; applied: Record<string, number> }>(`${BASE}/appraisals/${id}/extraction/confirm`, body);
 export const discardExtraction = (id: string) => adminDelete<{ message: string }>(`${BASE}/appraisals/${id}/extraction`);
 export const downloadAppraisalFile = (id: string, kind: string) => downloadPdf(`/appraisals/${id}/file`, `appraisal-${id.slice(0, 8)}.${kind}`);
+/** The Word file for the unsaved draft (same renderer as the download). Used only to show the Preview tab; nothing is saved. */
+export async function fetchJdPreviewDocx(roleId: string, jd: JobDescription): Promise<Blob> {
+  const response = await fetch(`${API_BASE_URL}${BASE}/roles/${roleId}/jd-preview.docx`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${getAdminToken() ?? ""}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ jd }),
+  });
+  if (!response.ok) throw new Error("Couldn't build the preview.");
+  return response.blob();
+}
+export const downloadJdDocx = (roleId: string, roleKey: string) => downloadPdf(`/roles/${roleId}/jd.docx`, `jd-${roleKey}.docx`);
 export const downloadAppraisalTemplateDocx = (roleId: string, roleKey: string) => downloadPdf(`/roles/${roleId}/appraisal-template.docx`, `appraisal-template-${roleKey}.docx`);
 export const uploadEvidence = (entryId: string, file: File) => postFile<{ message: string; evidence_name: string }>(`/entries/${entryId}/evidence`, file);
 export const downloadEvidence = (entryId: string, name: string) => downloadPdf(`/entries/${entryId}/evidence`, name);

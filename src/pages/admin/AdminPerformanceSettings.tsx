@@ -147,7 +147,7 @@ export default function AdminPerformanceSettings() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>
           Performance Settings
@@ -201,8 +201,29 @@ export default function AdminPerformanceSettings() {
           </label>
           <label className="flex items-center gap-2 text-xs text-ink-500 sm:col-span-2">
             <input type="checkbox" checked={cfg.show_peer_rankings} onChange={(e) => setCfg({ ...cfg, show_peer_rankings: e.target.checked })} />
-            Let staff see how they rank against peers
+            Let staff see how they rank against peers (their rank, and a leaderboard)
           </label>
+          {cfg.show_peer_rankings && (
+            <fieldset className="sm:col-span-2 lg:col-span-3">
+              <legend className="text-xs text-ink-500">Job roles that can see the leaderboard (tick none to allow every job role)</legend>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+                {roles.filter((r) => r.is_active).map((r) => {
+                  const picked = cfg.leaderboard_roles ?? [];
+                  return (
+                    <label key={r.id} className="flex items-center gap-1.5 text-xs text-ink-700">
+                      <input
+                        type="checkbox"
+                        checked={picked.includes(r.id)}
+                        onChange={(e) => setCfg({ ...cfg, leaderboard_roles: e.target.checked ? [...picked, r.id] : picked.filter((id) => id !== r.id) })}
+                      />
+                      {r.name}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-1.5 text-[11px] text-ink-400">Administrators, HR and the executive view always see it.</p>
+            </fieldset>
+          )}
         </div>
         {cfgMsg && (
           <p className={`mt-4 rounded-lg border p-2.5 text-xs ${cfgMsg.ok ? "border-green-200 bg-green-50 text-green-700" : "border-red-200 bg-red-50 text-red-600"}`}>{cfgMsg.text}</p>

@@ -26,6 +26,7 @@ import NoticeBanner from "../../components/admin/performance/NoticeBanner";
 import ReminderPrefs from "../../components/admin/performance/ReminderPrefs";
 import AccessLog from "../../components/admin/performance/AccessLog";
 import MyProjectionSection from "../../components/admin/performance/MyProjectionSection";
+import Leaderboard from "../../components/admin/performance/Leaderboard";
 
 type Boot = {
   data: MyPerformance;
@@ -164,6 +165,7 @@ function MyPerformancePage({ boot }: { boot: Boot }) {
 
       {p && <NoticeBanner initial={boot.notice} />}
       {p && <MyScoreSection initial={boot.report} />}
+      {p && <Leaderboard />}
       {p && <MyProjectionSection initial={boot.projection} />}
       {p && <AccessLog profileId={p.id} initial={boot.access} />}
       <ReminderPrefs initial={boot.prefs} />
