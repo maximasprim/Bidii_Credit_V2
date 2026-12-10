@@ -5,10 +5,12 @@ import {
   deletePerformanceRole,
   getPerformanceConfig,
   getPerformanceRoles,
+  getRatingScales,
   savePerformanceConfig,
   updatePerformanceRole,
   type PerformanceConfig,
   type PerformanceRole,
+  type RatingScale,
   type RoleKind,
 } from "../../lib/performanceApi";
 import { usePageMeta } from "../../lib/usePageMeta";
@@ -28,7 +30,7 @@ const KIND_LABEL: Record<RoleKind, string> = {
 export default function AdminPerformanceSettings() {
   usePageMeta("Performance Settings");
   // Dashboard roles a job role may suggest for new logins (never Admin).
-  const { roles: accessRoles } = useRoleCatalog();
+  const { roles: accessRoles, loaded: catalogLoaded } = useRoleCatalog();
   const suggestableRoles = accessRoles.filter((r) => r.key !== "admin");
   const [newAccessRole, setNewAccessRole] = useState("");
   const { can, ready } = usePerformanceCapabilities();
@@ -38,6 +40,7 @@ export default function AdminPerformanceSettings() {
 
   const [cfg, setCfg] = useState<PerformanceConfig | null>(null);
   const [version, setVersion] = useState(0);
+  const [scales, setScales] = useState<RatingScale[] | null>(null);
   const [roles, setRoles] = useState<PerformanceRole[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [cfgMsg, setCfgMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -52,9 +55,11 @@ export default function AdminPerformanceSettings() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getPerformanceConfig(), getPerformanceRoles(true)])
-      .then(([c, r]) => {
+    // Everything the page shows is fetched together, so it appears in one go (rating scales are optional: the card fetches them itself if this one fails).
+    Promise.all([getPerformanceConfig(), getPerformanceRoles(true), getRatingScales().catch(() => null)])
+      .then(([c, r, sc]) => {
         if (cancelled) return;
+        setScales(sc ? sc.items : null);
         setCfg(c.config);
         setVersion(c.version);
         setRoles(r.items);
@@ -75,7 +80,7 @@ export default function AdminPerformanceSettings() {
         <AlertCircle size={16} /> {error}
       </div>
     );
-  if (!cfg) return <p className="text-sm text-ink-500">Loading…</p>;
+  if (!cfg || !ready || !catalogLoaded) return <p className="text-sm text-ink-500">Loading…</p>;
 
   const num = (v: string) => (v === "" ? 0 : Number(v));
 
@@ -155,7 +160,7 @@ export default function AdminPerformanceSettings() {
         <p className="text-sm text-ink-500">Configure job roles, scoring settings and how scores are categorised. Settings version {version}.</p>
       </div>
 
-      <RatingScaleEditor />
+      <RatingScaleEditor initial={scales} />
 
       <section className={card}>
         <h2 className="mb-4 font-display text-sm font-bold" style={{ color: "var(--color-ink-900)" }}>General</h2>

@@ -72,9 +72,16 @@ function nextMonthStart(): string {
  * Effective-dated category thresholds. Past scales are never edited: a change is saved as a
  * NEW scale with a later start date, so reports for closed periods never change silently.
  */
-export default function RatingScaleEditor() {
-  const [scales, setScales] = useState<RatingScale[]>([]);
-  const [draft, setDraft] = useState<Draft | null>(null);
+function draftFrom(items: RatingScale[]): Draft | null {
+  const current = items.find((s) => s.is_current) ?? items[0];
+  if (!current) return null;
+  return { effectiveFrom: nextMonthStart(), categories: current.categories, bands: current.rating_bands, pi: current.rating_to_pi, note: "" };
+}
+
+/** `initial`: the scales the page already fetched alongside its other data, so this card shows at once with everything else. */
+export default function RatingScaleEditor({ initial }: { initial?: RatingScale[] | null } = {}) {
+  const [scales, setScales] = useState<RatingScale[]>(initial ?? []);
+  const [draft, setDraft] = useState<Draft | null>(() => (initial ? draftFrom(initial) : null));
   const [tick, setTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -84,6 +91,7 @@ export default function RatingScaleEditor() {
   const [tryPct, setTryPct] = useState("95");
 
   useEffect(() => {
+    if (tick === 0 && initial && initial.length > 0) return; // already supplied by the page
     let cancelled = false;
     getRatingScales()
       .then((res) => {
@@ -107,6 +115,7 @@ export default function RatingScaleEditor() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `initial` only seeds the first load
   }, [tick]);
 
   if (error)
