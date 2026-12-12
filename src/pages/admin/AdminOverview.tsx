@@ -70,13 +70,13 @@ export default function AdminOverview() {
       ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {branchScoped && (
         <p className="text-xs text-ink-500">
           Showing figures for your branch. 
         </p>
       )}
-      <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
           <div key={c.label} className="rounded-2xl border border-mist-200 bg-surface p-5">
             <p className="text-xs text-ink-500">{c.label}</p>
@@ -118,7 +118,7 @@ export default function AdminOverview() {
         )}
       </div>
 
-      <div className={`grid gap-6 ${branchScoped ? "" : "lg:grid-cols-2"}`}>
+      <div className={`grid gap-2 ${branchScoped ? "" : "lg:grid-cols-2"}`}>
         <div className="rounded-2xl border border-mist-200 bg-surface p-5">
           <h2 className="mb-4 font-display text-sm font-bold" style={{ color: "var(--color-ink-900)" }}>
             Loan applications by status
