@@ -217,7 +217,7 @@ export default function AdminPerformance() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>

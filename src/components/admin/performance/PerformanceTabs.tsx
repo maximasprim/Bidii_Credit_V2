@@ -103,7 +103,7 @@ export default function PerformanceTabs() {
               key={t.to}
               to={t.to}
               end={t.end}
-              className="flex shrink-0 items-center gap-2 whitespace-nowrap border-b-[3px] px-4 py-3 text-sm transition-colors hover:text-ink-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-ember-500)]"
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-[3px] px-3 py-1 text-xs transition-colors hover:text-ink-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-ember-500)]"
               style={({ isActive }) => ({
                 borderBottomColor: isActive ? "var(--color-ember-500)" : "transparent",
                 color: isActive ? "var(--color-ember-600)" : "var(--color-ink-500)",
