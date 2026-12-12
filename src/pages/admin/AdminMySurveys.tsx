@@ -91,7 +91,7 @@ function List() {
     <div className="mx-auto max-w-8xl space-y-4">
       <div>
         <h1 className="font-display text-lg font-bold" style={heading}>My surveys</h1>
-        <p className="text-sm text-ink-500">Short questionnaires from HR. Most are anonymous.</p>
+        <p className="text-sm text-ink-500">Short questionnaires from HR. <span className=" text-green-500 font-semibold">COMPLETELY ANONYMOUS</span></p>
       </div>
       <section aria-label="To do" className="space-y-2">
         <h2 className="text-xs font-bold uppercase tracking-wide text-ink-500">Waiting for you</h2>
