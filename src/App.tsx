@@ -70,6 +70,10 @@ const AdminPerformanceReports = lazy(() => import("./pages/admin/AdminPerformanc
 const AdminPerformanceGovernance = lazy(() => import("./pages/admin/AdminPerformanceGovernance"));
 const AdminPerformanceOps = lazy(() => import("./pages/admin/AdminPerformanceOps"));
 const AdminPerformanceFeedback = lazy(() => import("./pages/admin/AdminPerformanceFeedback"));
+const AdminSurveys = lazy(() => import("./pages/admin/AdminSurveys"));
+const AdminSurveyBuilder = lazy(() => import("./pages/admin/AdminSurveyBuilder"));
+const AdminSurveyTemplate = lazy(() => import("./pages/admin/AdminSurveyTemplate"));
+const AdminMySurveys = lazy(() => import("./pages/admin/AdminMySurveys"));
 const AdminPerformancePack = lazy(() => import("./pages/admin/AdminPerformancePack"));
 const AdminPerformanceCascade = lazy(() => import("./pages/admin/AdminPerformanceCascade"));
 const AdminPerformanceSuggestions = lazy(() => import("./pages/admin/AdminPerformanceSuggestions"));
@@ -159,6 +163,8 @@ function AdminApp() {
             <Route path="training" element={<AdminTraining />} />
             <Route path="audit-trail" element={<AdminAuditTrail />} />
             <Route path="my-performance" element={<AdminMyPerformance />} />
+            <Route path="my-performance/surveys" element={<AdminMySurveys />} />
+            <Route path="my-performance/surveys/:surveyId" element={<AdminMySurveys />} />
             <Route path="performance" element={<AdminPerformance />} />
             <Route path="performance/org" element={<AdminPerformanceOrg />} />
             <Route path="performance/targets" element={<AdminPerformanceTargets />} />
@@ -169,6 +175,9 @@ function AdminApp() {
             <Route path="performance/governance" element={<AdminPerformanceGovernance />} />
             <Route path="performance/operations" element={<AdminPerformanceOps />} />
             <Route path="performance/feedback" element={<AdminPerformanceFeedback />} />
+            <Route path="performance/surveys" element={<AdminSurveys />} />
+            <Route path="performance/surveys/templates/:templateId" element={<AdminSurveyTemplate />} />
+            <Route path="performance/surveys/:surveyId" element={<AdminSurveyBuilder />} />
             <Route path="performance/cascade" element={<AdminPerformanceCascade />} />
             <Route path="performance/pack" element={<AdminPerformancePack />} />
             <Route path="performance/suggestions" element={<AdminPerformanceSuggestions />} />

@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   ClipboardCheck,
+  ClipboardList,
   ShieldCheck,
   Building2,
   Route as RouteIcon,
@@ -29,6 +30,8 @@ import { useTheme } from "../../lib/useTheme";
 import { cn } from "../../lib/utils";
 import { pathAllowed, resolveAllowedMenus, getLandingPath } from "../../lib/roleAccess";
 import { getMyPerformance } from "../../lib/performanceApi";
+import { mySurveysWaiting } from "../../lib/surveyApi";
+import { usePerformanceCapabilities } from "../../lib/usePerformanceCapabilities";
 import NotificationBell from "./NotificationBell";
 import { AdminPageLoader, AdminScreenLoader } from "./AdminLoader";
 import PerformanceTabs from "./performance/PerformanceTabs";
@@ -48,7 +51,8 @@ const tabs = [
   { to: "/admin/loan-routing", label: "Loan Routing", icon: RouteIcon },
   { to: "/admin/tasks", label: "Tasks", icon: ListChecks },
   { to: "/admin/training", label: "Training & Orientation", icon: GraduationCap },
-  { to: "/admin/my-performance", label: "My Performance", icon: Target },
+  { to: "/admin/my-performance", label: "My Performance", icon: Target, end: true },
+  { to: "/admin/my-performance/surveys", label: "Surveys", icon: ClipboardList },
   { to: "/admin/performance", label: "Staff Performance", icon: TrendingUp },
   { to: "/admin/performance-settings", label: "Performance Settings", icon: SlidersHorizontal },
   { to: "/admin/users", label: "System Users", icon: Users },
@@ -83,6 +87,21 @@ export default function AdminLayout() {
     };
   }, [performanceOn]);
 
+  // How many surveys are waiting for this person, shown as a small count on the Surveys menu item.
+  // Re-checked on every page change (so it drops as soon as a survey is answered) and every few minutes; a failure just shows no badge.
+  const caps = usePerformanceCapabilities();
+  const canTakeSurveys = performanceOn && caps.ready && caps.can("surveys.take"); // the "Answer staff surveys" permission (Roles & Permissions)
+  const [waitingSurveys, setWaitingSurveys] = useState(0);
+  const pathNow = location.pathname;
+  useEffect(() => {
+    if (!canTakeSurveys) return;
+    let cancelled = false;
+    const load = () => mySurveysWaiting().then((r) => { if (!cancelled) setWaitingSurveys(r.waiting); }).catch(() => undefined);
+    void load();
+    const timer = window.setInterval(() => void load(), 5 * 60 * 1000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [canTakeSurveys, pathNow]);
+
   if (!isAuthenticated) {
     return <Navigate to="/admin/login" replace />;
   }
@@ -111,7 +130,7 @@ export default function AdminLayout() {
   // The Staff Performance pages share one tab bar ("/admin/performance-settings" is a different area and is excluded).
   const showPerformanceTabs = location.pathname === "/admin/performance" || location.pathname.startsWith("/admin/performance/");
 
-  const visibleTabs = tabs.filter((tab) => pathAllowed(allowedMenus, tab.to) && (tab.to !== "/admin/performance" || hasTeam));
+  const visibleTabs = tabs.filter((tab) => pathAllowed(allowedMenus, tab.to) && (tab.to !== "/admin/performance" || hasTeam) && (tab.to !== "/admin/my-performance/surveys" || canTakeSurveys));
 
   return (
     <div className="flex h-screen flex-col overflow-hidden" style={{ backgroundColor: "var(--color-mist-50)" }}>
@@ -212,7 +231,7 @@ export default function AdminLayout() {
 
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-50 w-64 shrink-0 overflow-y-auto overflow-x-hidden border-r border-mist-200 px-3 py-4 lg:w-52 lg:px-2 transition-transform duration-200 lg:static lg:h-full lg:translate-x-0",
+            "fixed inset-y-0 left-0 z-50 w-64 shrink-0 overflow-y-auto overflow-x-hidden border-r border-mist-200 px-3 py-4 lg:w-54 lg:px-2 transition-transform duration-200 lg:static lg:h-full lg:translate-x-0",
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           )}
           style={{ backgroundColor: "var(--color-surface)" }}
@@ -275,6 +294,9 @@ export default function AdminLayout() {
               >
                 <tab.icon size={16} className="shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                {tab.to === "/admin/my-performance/surveys" && waitingSurveys > 0 && (
+                  <span aria-label={`${waitingSurveys} waiting`} className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white" style={{ backgroundColor: "var(--color-ember-500)" }}>{waitingSurveys > 9 ? "9+" : waitingSurveys}</span>
+                )}
               </NavLink>
             ))}
           </nav>
@@ -282,7 +304,7 @@ export default function AdminLayout() {
 
         {/* relative: anything absolutely positioned inside a page (the hidden sr-only labels and file inputs) is contained and scrolls with this area, instead of landing far down the browser page and making it scroll too */}
         <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-8xl px-3 lg:px-2 py-2">
+          <div className="mx-auto max-w-8xl px-1 py-2">
             {showPerformanceTabs && <PerformanceTabs />}
             <Suspense fallback={<AdminPageLoader />}>
               <Outlet />
