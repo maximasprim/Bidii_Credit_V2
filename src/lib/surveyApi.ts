@@ -1,4 +1,4 @@
-import { adminDelete, adminDownloadFile, adminGet, adminPost, adminPut } from "./adminApi";
+import { adminDelete, adminDownloadFile, adminGet, adminPost, adminPut, API_BASE_URL, getAdminToken } from "./adminApi";
 
 const S = "/api/admin/performance/surveys";
 
@@ -108,3 +108,92 @@ export function isShown(q: SurveyQuestion, answers: SurveyAnswers): boolean {
 }
 export const getSurveyTemplate = (tid: string) => adminGet<SurveyTemplateFull>(`${S}/templates/${id(tid)}`);
 export const updateSurveyTemplate = (tid: string, body: SurveyTemplateInput) => adminPut<SurveyTemplateFull>(`${S}/templates/${id(tid)}`, body);
+
+// ---- campaigns ---------------------------------------------------------------------------------------------------------------
+
+export type CampaignTheme = "ember" | "blue" | "green" | "purple" | "rose" | "slate";
+export type CampaignState = "draft" | "scheduled" | "live" | "ended";
+export interface CampaignInput {
+  title: string;
+  summary: string | null;
+  body: string | null;
+  theme: CampaignTheme;
+  pinned: boolean;
+  notify: boolean;
+  starts_on: string | null;
+  ends_on: string | null;
+  audience: SurveyAudience;
+  survey_id: string | null;
+  link_label: string | null;
+  link_url: string | null;
+}
+export interface CampaignMediaItem { id: string; kind: "image" | "video" | "link"; caption: string | null; winner_id: string | null; content_type: string; url?: string }
+export interface CampaignWinner { id: string; name: string; award: string | null; note: string | null; round_id?: string | null; photos: CampaignMediaItem[] }
+/** A month, a period or the FINAL winners of a long campaign. Staff only get announced rounds. */
+export interface CampaignRound { id: string; label: string; kind: "period" | "final"; announced: boolean; winners: CampaignWinner[] }
+export interface Campaign extends CampaignInput {
+  media: CampaignMediaItem[];
+  winners: CampaignWinner[];
+  rounds: CampaignRound[];
+  id: string;
+  status: CampaignState;
+  stored_status: "draft" | "published";
+  survey_title: string | null;
+  updated_at: string | null;
+}
+export interface MyCampaign extends Campaign {
+  my_survey: { id: string; title: string; state: "todo" | "done" | "closed"; closes_on: string | null } | null;
+}
+export const listCampaigns = () => adminGet<{ items: Campaign[] }>(`${S}/campaigns`);
+export const getCampaign = (cid: string) => adminGet<Campaign>(`${S}/campaigns/${id(cid)}`);
+export const createCampaign = (body: Partial<CampaignInput> & { title: string }) => adminPost<Campaign>(`${S}/campaigns`, { theme: "ember", audience: { all: true }, ...body });
+export const updateCampaign = (cid: string, body: CampaignInput) => adminPut<Campaign>(`${S}/campaigns/${id(cid)}`, body);
+export const setCampaignStatus = (cid: string, to: "published" | "draft") => adminPost<Campaign & { notified: number }>(`${S}/campaigns/${id(cid)}/status`, { to });
+export const deleteCampaign = (cid: string) => adminDelete<{ message: string }>(`${S}/campaigns/${id(cid)}`);
+export const myCampaigns = () => adminGet<{ items: MyCampaign[] }>(`${S}/campaigns/mine`);
+
+// ---- campaign pictures, videos, winners and poster ideas ----------------------------------------------------------------------
+
+/** Where a campaign file is served from. It needs the sign-in header, so it is fetched as a blob (see useBlobUrl), never used as a plain src. */
+export const campaignMediaPath = (cid: string, mid: string) => `${S}/campaigns/${id(cid)}/media/${id(mid)}`;
+
+async function postRaw<T>(path: string, file: Blob, name: string): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}${path.includes("?") ? "&" : "?"}filename=${encodeURIComponent(name)}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${getAdminToken() ?? ""}` },
+    body: file,
+  });
+  if (response.ok) return (await response.json()) as T;
+  let detail = "Couldn't upload that file.";
+  try {
+    const data = (await response.json()) as { detail?: unknown };
+    if (typeof data.detail === "string") detail = data.detail;
+  } catch {
+    // keep the generic message
+  }
+  throw new Error(response.status === 401 ? "Your session has expired. Please sign in again." : detail);
+}
+
+export const uploadCampaignMedia = (cid: string, file: Blob, name: string, opts: { winnerId?: string; caption?: string } = {}) => {
+  const q = [opts.winnerId ? `winner_id=${id(opts.winnerId)}` : "", opts.caption ? `caption=${encodeURIComponent(opts.caption)}` : ""].filter(Boolean).join("&");
+  return postRaw<CampaignMediaItem>(`${S}/campaigns/${id(cid)}/media${q ? `?${q}` : ""}`, file, name);
+};
+/** A short-lived link straight to the file in storage. `external` is true for a YouTube / Vimeo / Drive link. */
+export const campaignMediaUrl = (cid: string, mid: string, size: "full" | "thumb" = "full") => adminGet<{ url: string; external: boolean; expires_in: number | null }>(`${S}/campaigns/${id(cid)}/media/${id(mid)}/url?size=${size}`);
+export const addCampaignVideoLink = (cid: string, url: string, caption?: string) => adminPost<CampaignMediaItem>(`${S}/campaigns/${id(cid)}/media-link`, { url, caption: caption || null });
+export const captionCampaignMedia = (cid: string, mid: string, caption: string | null) => adminPut<CampaignMediaItem>(`${S}/campaigns/${id(cid)}/media/${id(mid)}`, { caption });
+export const deleteCampaignMedia = (cid: string, mid: string) => adminDelete<{ message: string }>(`${S}/campaigns/${id(cid)}/media/${id(mid)}`);
+export interface WinnerInput { name: string; award: string | null; note: string | null; round_id?: string | null }
+export const addCampaignWinner = (cid: string, w: WinnerInput) => adminPost<CampaignWinner>(`${S}/campaigns/${id(cid)}/winners`, w);
+export const editCampaignWinner = (cid: string, wid: string, w: WinnerInput) => adminPut<CampaignWinner>(`${S}/campaigns/${id(cid)}/winners/${id(wid)}`, w);
+export const deleteCampaignWinner = (cid: string, wid: string) => adminDelete<{ message: string }>(`${S}/campaigns/${id(cid)}/winners/${id(wid)}`);
+
+export type PosterLayout = "bold" | "split" | "frame";
+export interface PosterIdea { headline: string; tagline: string; cta: string; theme: CampaignTheme; layout: PosterLayout }
+export const posterIdeas = (cid: string) => adminPost<{ source: "ai" | "rules"; ideas: PosterIdea[]; note: string | null }>(`${S}/campaigns/${id(cid)}/poster-ideas`, {});
+
+export const addCampaignRound = (cid: string, label: string, kind: "period" | "final" = "period") => adminPost<CampaignRound>(`${S}/campaigns/${id(cid)}/rounds`, { label, kind });
+export const renameCampaignRound = (cid: string, rid: string, label: string) => adminPut<CampaignRound>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}`, { label });
+export const deleteCampaignRound = (cid: string, rid: string) => adminDelete<{ message: string }>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}`);
+export const announceCampaignRound = (cid: string, rid: string) => adminPost<CampaignRound & { notified: number }>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}/announce`, {});
+export const unannounceCampaignRound = (cid: string, rid: string) => adminPost<CampaignRound>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}/unannounce`, {});

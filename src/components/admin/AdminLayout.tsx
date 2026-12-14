@@ -52,7 +52,7 @@ const tabs = [
   { to: "/admin/tasks", label: "Tasks", icon: ListChecks },
   { to: "/admin/training", label: "Training & Orientation", icon: GraduationCap },
   { to: "/admin/my-performance", label: "My Performance", icon: Target, end: true },
-  { to: "/admin/my-performance/surveys", label: "Surveys", icon: ClipboardList },
+  { to: "/admin/my-performance/surveys", label: "Surveys & Campaigns", icon: ClipboardList },
   { to: "/admin/performance", label: "Staff Performance", icon: TrendingUp },
   { to: "/admin/performance-settings", label: "Performance Settings", icon: SlidersHorizontal },
   { to: "/admin/users", label: "System Users", icon: Users },

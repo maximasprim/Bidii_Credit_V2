@@ -72,6 +72,8 @@ const AdminPerformanceOps = lazy(() => import("./pages/admin/AdminPerformanceOps
 const AdminPerformanceFeedback = lazy(() => import("./pages/admin/AdminPerformanceFeedback"));
 const AdminSurveys = lazy(() => import("./pages/admin/AdminSurveys"));
 const AdminSurveyBuilder = lazy(() => import("./pages/admin/AdminSurveyBuilder"));
+const AdminCampaigns = lazy(() => import("./pages/admin/AdminCampaigns"));
+const AdminCampaignBuilder = lazy(() => import("./pages/admin/AdminCampaignBuilder"));
 const AdminSurveyTemplate = lazy(() => import("./pages/admin/AdminSurveyTemplate"));
 const AdminMySurveys = lazy(() => import("./pages/admin/AdminMySurveys"));
 const AdminPerformancePack = lazy(() => import("./pages/admin/AdminPerformancePack"));
@@ -176,6 +178,8 @@ function AdminApp() {
             <Route path="performance/operations" element={<AdminPerformanceOps />} />
             <Route path="performance/feedback" element={<AdminPerformanceFeedback />} />
             <Route path="performance/surveys" element={<AdminSurveys />} />
+            <Route path="performance/surveys/campaigns" element={<AdminCampaigns />} />
+            <Route path="performance/surveys/campaigns/:campaignId" element={<AdminCampaignBuilder />} />
             <Route path="performance/surveys/templates/:templateId" element={<AdminSurveyTemplate />} />
             <Route path="performance/surveys/:surveyId" element={<AdminSurveyBuilder />} />
             <Route path="performance/cascade" element={<AdminPerformanceCascade />} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle, ClipboardList, Lock, Plus } from "lucide-react";
 import { createFromTemplate, createSurvey, deleteSurveyTemplate, listSurveyTemplates, listSurveys, type SurveySummary, type SurveyTemplateInfo } from "../../lib/surveyApi";
+import SurveySubnav from "../../components/admin/survey/SurveySubnav";
 import { usePageMeta } from "../../lib/usePageMeta";
 
 const STATUS_STYLE = { draft: "bg-mist-100 text-ink-600", open: "bg-green-100 text-green-800", closed: "bg-slate-200 text-slate-700" } as const;
@@ -43,6 +44,7 @@ export default function AdminSurveys() {
 
   return (
     <div className="space-y-4">
+      <SurveySubnav />
       <div>
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Surveys</h1>
         <p className="text-sm text-ink-500">Build a guided questionnaire, choose who answers, and read the results. Surveys never affect anyone's score. (360 feedback about a person is under the 360 feedback tab.)</p>
