@@ -4,6 +4,7 @@ import { ArrowRight, Check, ExternalLink, Megaphone, Pin, Trophy } from "lucide-
 import type { CampaignMediaItem, CampaignRound, CampaignState, CampaignWinner, MyCampaign } from "../../../lib/surveyApi";
 import { MediaGallery } from "./CampaignMedia";
 import CampaignMotion from "./CampaignMotion";
+import MarkdownText from "../../../lib/miniMarkdown";
 import WinnersByRound from "./WinnersByRound";
 import { THEME_COLOUR } from "./campaignThemes";
 
@@ -16,7 +17,7 @@ type CardData = Pick<MyCampaign, "title" | "summary" | "body" | "theme" | "pinne
  * `featured` lays the card out wide (picture beside the words) and `index` staggers the entrance animation.
  */
 export default function CampaignCard({ c, preview = false, featured = false, index = 0 }: { c: CardData; preview?: boolean; featured?: boolean; index?: number }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(preview); // HR's preview shows the full message straight away
   const colour = THEME_COLOUR[c.theme] ?? THEME_COLOUR.ember;
   const hasMedia = !!(c.id && c.media && c.media.length > 0);
   const rounds = c.rounds ?? [];
@@ -56,7 +57,7 @@ export default function CampaignCard({ c, preview = false, featured = false, ind
         </div>
         {long && (
           <div className="grid transition-[grid-template-rows] duration-300 ease-out" style={{ gridTemplateRows: open ? "1fr" : "0fr" }} aria-hidden={!open}>
-            <div className="overflow-hidden"><p className="whitespace-pre-wrap border-l-2 pl-4 text-sm leading-relaxed text-ink-700" style={{ borderColor: `${colour}66` }}>{c.body}</p></div>
+            <div className="overflow-hidden"><div className="border-l-2 pl-4" style={{ borderColor: `${colour}66` }}><MarkdownText text={c.body ?? ""} colour={colour} /></div></div>
           </div>
         )}
         {hasWinners && (

@@ -7,14 +7,14 @@ interface Group { key: string; label: string; final: boolean; winners: CampaignW
 
 /**
  * The winners of a campaign. A long campaign has one round per month (or period) plus its final winners; staff pick a round
- * from the chips and watch that round's reel. The final winners come first, then the newest month. A campaign with no rounds simply shows its reel.
+ * from the chips and watch that round's reel. The final winners come first, then the rounds in the order HR arranged them (newest on top unless moved). A campaign with no rounds simply shows its reel.
  */
 export default function WinnersByRound({ cid, winners, rounds, colour }: { cid: string; winners: CampaignWinner[]; rounds: CampaignRound[]; colour: string }) {
   const groups = useMemo<Group[]>(() => {
     const live = rounds.filter((r) => r.winners.length > 0);
     const out: Group[] = [
       ...live.filter((r) => r.kind === "final").map((r) => ({ key: r.id, label: r.label, final: true, winners: r.winners })),
-      ...live.filter((r) => r.kind !== "final").reverse().map((r) => ({ key: r.id, label: r.label, final: false, winners: r.winners })),
+      ...live.filter((r) => r.kind !== "final").map((r) => ({ key: r.id, label: r.label, final: false, winners: r.winners })),
     ];
     if (winners.length > 0) out.push({ key: "loose", label: out.length ? "Other winners" : "Winners", final: false, winners });
     return out;

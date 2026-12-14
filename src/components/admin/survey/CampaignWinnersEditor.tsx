@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { AlertCircle, Megaphone, Plus, Trash2, Trophy, Upload, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, GripVertical, Megaphone, Plus, Trash2, Trophy, Upload, X } from "lucide-react";
 import { prepareImage } from "../../../lib/prepareImage";
 import {
-  addCampaignRound, addCampaignWinner, announceCampaignRound, deleteCampaignMedia, deleteCampaignRound, deleteCampaignWinner, editCampaignWinner, renameCampaignRound, unannounceCampaignRound, uploadCampaignMedia,
+  addCampaignRound, addCampaignWinner, announceCampaignRound, deleteCampaignMedia, deleteCampaignRound, deleteCampaignWinner, editCampaignWinner, renameCampaignRound, reorderCampaignRounds, unannounceCampaignRound, uploadCampaignMedia,
   type CampaignRound, type CampaignWinner,
 } from "../../../lib/surveyApi";
 import { CampaignImage } from "./CampaignMedia";
@@ -11,6 +11,8 @@ const input = "w-full rounded-lg border border-mist-200 bg-surface px-3 py-2 tex
 const ghost = "rounded-lg border border-mist-200 px-3 py-1.5 text-xs font-semibold text-ink-700 hover:bg-mist-50 disabled:opacity-50";
 const msg = (e: unknown) => (e instanceof Error ? e.message : "That didn't work.");
 type Fail = (m: string | null) => void;
+/** What a round needs to be moved: drag the grip, or use the arrows (which also work by keyboard and on a phone). */
+interface Reorder { index: number; count: number; dragging: boolean; over: boolean; onUp: () => void; onDown: () => void; onDragStart: () => void; onDragEnd: () => void; onDragOver: () => void; onDrop: () => void }
 
 function Winner({ cid, w, rounds, onChanged, fail }: { cid: string; w: CampaignWinner; rounds: CampaignRound[]; onChanged: () => Promise<void>; fail: Fail }) {
   const [name, setName] = useState(w.name);
@@ -87,7 +89,7 @@ function AddWinner({ cid, roundId, onChanged, fail }: { cid: string; roundId: st
   );
 }
 
-function Round({ cid, r, rounds, onChanged, fail, say }: { cid: string; r: CampaignRound; rounds: CampaignRound[]; onChanged: () => Promise<void>; fail: Fail; say: (m: string) => void }) {
+function Round({ cid, r, rounds, onChanged, fail, say, reorder }: { cid: string; r: CampaignRound; rounds: CampaignRound[]; onChanged: () => Promise<void>; fail: Fail; say: (m: string) => void; reorder?: Reorder }) {
   const [label, setLabel] = useState(r.label);
   const [busy, setBusy] = useState(false);
   async function run(fn: () => Promise<unknown>) {
@@ -96,8 +98,17 @@ function Round({ cid, r, rounds, onChanged, fail, say }: { cid: string; r: Campa
     try { await fn(); await onChanged(); } catch (e) { fail(msg(e)); } finally { setBusy(false); }
   }
   return (
-    <section className="space-y-3 rounded-2xl border border-mist-200 p-4" aria-label={r.label}>
+    <section className={`space-y-3 rounded-2xl border p-4 transition ${reorder?.over ? "border-dashed bg-mist-50" : "border-mist-200"} ${reorder?.dragging ? "opacity-40" : ""}`} style={reorder?.over ? { borderColor: "var(--color-ember-500)" } : undefined} aria-label={r.label}
+      onDragOver={reorder ? (e) => { e.preventDefault(); reorder.onDragOver(); } : undefined} onDrop={reorder ? (e) => { e.preventDefault(); reorder.onDrop(); } : undefined}>
       <div className="flex flex-wrap items-center gap-2">
+        {reorder && (
+          <span className="flex items-center gap-0.5">
+            <button type="button" draggable aria-label={`Drag to move ${r.label}`} title="Drag to reorder" className="cursor-grab rounded-md p-1 text-ink-500 hover:bg-mist-100 active:cursor-grabbing"
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); const el = (e.currentTarget as HTMLElement).closest("section"); if (el) e.dataTransfer.setDragImage(el, 24, 24); reorder.onDragStart(); }} onDragEnd={reorder.onDragEnd}><GripVertical size={16} aria-hidden="true" /></button>
+            <button type="button" aria-label={`Move ${r.label} up`} title="Move up" disabled={busy || reorder.index === 0} onClick={reorder.onUp} className="rounded-md p-1 text-ink-500 hover:bg-mist-100 disabled:opacity-30"><ArrowUp size={14} aria-hidden="true" /></button>
+            <button type="button" aria-label={`Move ${r.label} down`} title="Move down" disabled={busy || reorder.index === reorder.count - 1} onClick={reorder.onDown} className="rounded-md p-1 text-ink-500 hover:bg-mist-100 disabled:opacity-30"><ArrowDown size={14} aria-hidden="true" /></button>
+          </span>
+        )}
         {r.kind === "final" && <Trophy size={16} style={{ color: "var(--color-ember-600)" }} aria-label="Final winners" />}
         <input className="min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 font-display text-sm font-bold text-ink-900 hover:border-mist-200 focus:border-mist-200 focus:outline-none" value={label} maxLength={80} aria-label="Round name"
           onChange={(e) => setLabel(e.target.value)} onBlur={() => { if (label.trim() !== r.label && label.trim().length >= 2) void run(() => renameCampaignRound(cid, r.id, label.trim())); else setLabel(r.label); }} />
@@ -127,7 +138,27 @@ export default function CampaignWinnersEditor({ cid, winners, rounds, onChanged 
   const [said, setSaid] = useState<string | null>(null);
   const month = new Date().toLocaleString("en-GB", { month: "long", year: "numeric" });
   const hasFinal = rounds.some((r) => r.kind === "final");
-  const ordered = [...rounds.filter((r) => r.kind === "final"), ...rounds.filter((r) => r.kind !== "final")];
+  const finals = rounds.filter((r) => r.kind === "final");
+  const periods = rounds.filter((r) => r.kind !== "final");
+  const [local, setLocal] = useState<string[] | null>(null); // the new order while it is being saved
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const ids = (local ?? periods.map((r) => r.id)).filter((i) => periods.some((r) => r.id === i));
+  for (const r of periods) if (!ids.includes(r.id)) ids.push(r.id);
+  const shown = ids.map((i) => periods.find((r) => r.id === i)).filter((r): r is CampaignRound => !!r);
+
+  async function commit(next: string[]) {
+    setLocal(next);
+    setError(null);
+    try { await reorderCampaignRounds(cid, [...finals.map((r) => r.id), ...next]); await onChanged(); } catch (e) { setError(msg(e)); } finally { setLocal(null); }
+  }
+  const move = (id: string, to: number) => {
+    const from = ids.indexOf(id);
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return;
+    const next = [...ids];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    void commit(next);
+  };
   const fail: Fail = (m) => { setError(m); if (m) setSaid(null); };
 
   async function addRound(text: string, kind: "period" | "final") {
@@ -150,7 +181,17 @@ export default function CampaignWinnersEditor({ cid, winners, rounds, onChanged 
         </div>
       </div>
 
-      {ordered.map((r) => <Round key={r.id} cid={cid} r={r} rounds={rounds} onChanged={onChanged} fail={fail} say={setSaid} />)}
+      {finals.map((r) => <Round key={r.id} cid={cid} r={r} rounds={rounds} onChanged={onChanged} fail={fail} say={setSaid} />)}
+      {shown.length > 1 && <p className="text-xs text-ink-500">Staff see the rounds in this order (the final winners first). Drag a round by its grip, or use the arrows, to change it.</p>}
+      {shown.map((r, i) => (
+        <Round key={r.id} cid={cid} r={r} rounds={rounds} onChanged={onChanged} fail={fail} say={setSaid}
+          reorder={shown.length > 1 ? {
+            index: i, count: shown.length, dragging: dragId === r.id, over: overId === r.id && dragId !== null && dragId !== r.id,
+            onUp: () => move(r.id, i - 1), onDown: () => move(r.id, i + 1),
+            onDragStart: () => setDragId(r.id), onDragEnd: () => { setDragId(null); setOverId(null); },
+            onDragOver: () => setOverId(r.id), onDrop: () => { if (dragId) move(dragId, i); setDragId(null); setOverId(null); },
+          } : undefined} />
+      ))}
 
       {(winners.length > 0 || rounds.length === 0) && (
         <section className="space-y-3" aria-label="Winners without a round">

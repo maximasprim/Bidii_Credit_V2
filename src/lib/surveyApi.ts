@@ -197,3 +197,4 @@ export const renameCampaignRound = (cid: string, rid: string, label: string) => 
 export const deleteCampaignRound = (cid: string, rid: string) => adminDelete<{ message: string }>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}`);
 export const announceCampaignRound = (cid: string, rid: string) => adminPost<CampaignRound & { notified: number }>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}/announce`, {});
 export const unannounceCampaignRound = (cid: string, rid: string) => adminPost<CampaignRound>(`${S}/campaigns/${id(cid)}/rounds/${id(rid)}/unannounce`, {});
+export const reorderCampaignRounds = (cid: string, ids: string[]) => adminPut<{ ids: string[] }>(`${S}/campaigns/${id(cid)}/rounds/order`, { ids });

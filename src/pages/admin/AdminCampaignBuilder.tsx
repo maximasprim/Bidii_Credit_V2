@@ -6,6 +6,7 @@ import { THEME_COLOUR, THEME_LABEL } from "../../components/admin/survey/campaig
 import CampaignMediaManager from "../../components/admin/survey/CampaignMediaManager";
 import CampaignPosterStudio from "../../components/admin/survey/CampaignPosterStudio";
 import CampaignWinnersEditor from "../../components/admin/survey/CampaignWinnersEditor";
+import RichTextEditor from "../../components/admin/survey/RichTextEditor";
 import SurveyAudiencePicker from "../../components/admin/survey/SurveyAudiencePicker";
 import {
   deleteCampaign, emptyAudience, getCampaign, listSurveys, setCampaignStatus, updateCampaign,
@@ -107,9 +108,8 @@ export default function AdminCampaignBuilder() {
             <h2 className="mb-3 font-display text-sm font-bold" style={heading}>The message</h2>
             <label className="block text-xs text-ink-500">Title<input className={`${input} mt-1`} maxLength={120} value={draft.title} onChange={(e) => edit({ title: e.target.value })} /></label>
             <label className="mt-3 block text-xs text-ink-500">Short summary (shown on the card)<textarea className={`${input} mt-1`} rows={2} maxLength={300} value={draft.summary ?? ""} onChange={text("summary")} /></label>
-            <label className="mt-3 block text-xs text-ink-500">Full message (optional, shown when staff click "Read more")<textarea className={`${input} mt-1`} rows={6} maxLength={4000} value={draft.body ?? ""} onChange={text("body")} /></label>
-            <p className="mt-1 text-xs text-ink-500">Plain text. Line breaks are kept.</p>
-            <fieldset className="mt-4">
+            <div className="mt-3 text-xs text-ink-500"><span>Full message (optional, shown when staff click "Read more")</span><div className="mt-1"><RichTextEditor value={draft.body ?? ""} onChange={(v) => edit({ body: v || null })} /></div></div>
+                        <fieldset className="mt-4">
               <legend className="text-xs text-ink-500">Colour</legend>
               <div className="mt-1 flex flex-wrap gap-2">
                 {THEMES.map((t) => (
