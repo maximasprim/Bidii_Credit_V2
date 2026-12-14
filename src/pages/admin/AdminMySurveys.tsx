@@ -106,9 +106,9 @@ function List() {
     );
   };
   return (
-    <div className="mx-auto max-w-8xl space-y-6">
+    <div className="mx-auto max-w-8xl space-y-2">
       <header className="space-y-1">
-        <p className="text-xs font-bold uppercase tracking-[0.14em]" style={{ color: "var(--color-ember-600)" }}>From HR</p>
+        {/* <p className="text-xs font-bold uppercase tracking-[0.14em]" style={{ color: "var(--color-ember-600)" }}>From HR</p> */}
         <h1 className="font-display text-2xl font-bold tracking-tight" style={heading}>Surveys and campaigns</h1>
         <p className="text-sm text-ink-500">Short questionnaires from HR. <span className=" text-green-500 font-semibold">COMPLETELY ANONYMOUS</span></p>
       </header>
