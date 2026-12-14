@@ -6,8 +6,8 @@ import OutlookChart from "./OutlookChart";
 export default function PersonView({ r, showOutlook = true }: { r: PersonReport; showOutlook?: boolean }) {
   const p = r.person;
   return (
-    <div className="space-y-5">
-      <div className="grid gap-4 lg:grid-cols-3">
+    <div className="space-y-3">
+      <div className="grid gap-2 lg:grid-cols-3">
         <Card title="Score">
           <ScoreGauge score={p.score} category={p.category} />
           <p className="mt-3 text-center text-xs text-ink-500">
@@ -15,7 +15,7 @@ export default function PersonView({ r, showOutlook = true }: { r: PersonReport;
           </p>
           {p.peer_rank && <p className="mt-1 text-center text-xs text-ink-600">Ranked {p.peer_rank.rank} of {p.peer_rank.of} in the same role and branch.</p>}
         </Card>
-        <div className="grid content-start gap-3 sm:grid-cols-2 lg:col-span-2">
+        <div className="grid content-start gap-2 sm:grid-cols-2 lg:col-span-2">
           <Stat label={p.headline?.label ?? "Headline"} value={fmtPct(p.headline?.pct)} sub={p.headline ? `${fmtNum(p.headline.actual)} of ${fmtNum(p.headline.target)}` : "No verified figures yet"} />
           <Stat label={`Quarter to date (${r.quarter_to_date.period})`} value={r.quarter_to_date.score === null ? "-" : r.quarter_to_date.score.toFixed(0)} sub={r.quarter_to_date.category?.label} />
           <Stat label="Year to date" value={r.year_to_date.score === null ? "-" : r.year_to_date.score.toFixed(0)} sub={r.year_to_date.category?.label} />

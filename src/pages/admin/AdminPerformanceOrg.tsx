@@ -256,7 +256,7 @@ export default function AdminPerformanceOrg() {
 
   if (!boot) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
         <div>
           <Link to="/admin/performance" className="mb-2 inline-block text-xs font-semibold text-ink-500">← Staff Performance</Link>
           <h1 className="font-display text-lg font-bold" style={heading}>Organisation chart</h1>
@@ -333,7 +333,7 @@ function OrgPage({ boot }: { boot: Boot }) {
   const visible = useMemo(() => visibleIds(roots, q), [roots, q]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div>
         <Link to="/admin/performance" className="mb-2 inline-block text-xs font-semibold text-ink-500">← Staff Performance</Link>
         <h1 className="font-display text-lg font-bold" style={heading}>Organisation chart</h1>

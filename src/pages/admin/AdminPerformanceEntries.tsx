@@ -141,7 +141,7 @@ export default function AdminPerformanceEntries() {
 
   if (!boot) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
         <div>
           <Link to="/admin/performance" className="mb-2 inline-block text-xs font-semibold text-ink-500">← Staff Performance</Link>
           <h1 className="font-display text-lg font-bold" style={heading}>Monthly figures</h1>

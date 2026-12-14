@@ -140,7 +140,7 @@ function GroupHeader({ summary, title, extra }: { summary: { achievement_pct: nu
   return (
     <div className="space-y-3">
       <h2 className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>{title}</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Achievement" value={fmtPct(summary.achievement_pct)} sub={`KES ${fmtNum(summary.actual_total)} of ${fmtNum(summary.target_total)}${summary.leavers_included ? ` · includes ${summary.leavers_included} who ${summary.leavers_included === 1 ? "has" : "have"} left` : ""}`} />
         <Stat label="Average score" value={summary.average_score === null ? "-" : summary.average_score.toFixed(0)} />
         <Stat label="People" value={summary.people} />
@@ -156,7 +156,7 @@ function TeamTab({ period }: { period: string }) {
   return (
     <State loading={loading} error={error}>
       {data && (
-        <div className="space-y-5">
+        <div className="space-y-3">
           <GroupHeader summary={data.summary} title={`Team of ${data.leader.name}`} extra={<Stat label="Leader vs team" value={data.leader_vs_team.leader_score === null ? "-" : data.leader_vs_team.leader_score.toFixed(0)} sub={`Team average ${data.leader_vs_team.team_average === null ? "-" : data.leader_vs_team.team_average.toFixed(0)}`} />} />
           <div className="flex justify-end"><ExportButtons kind="team" period={period} /></div>
           <Card title="Who needs attention">
@@ -192,7 +192,7 @@ function UnitTab({ period, units }: { period: string; units: PerformanceUnit[] }
       {!units.length && <Empty>No branches are available to you yet.</Empty>}
       <State loading={loading} error={error}>
         {data && (
-          <div className="space-y-5">
+          <div className="space-y-3">
             <GroupHeader summary={data.summary} title={data.unit.name} extra={<Stat label="Organisation" value={fmtPct(data.organisation.achievement_pct)} sub={`Average score ${data.organisation.average_score === null ? "-" : data.organisation.average_score.toFixed(0)}`} />} />
             {data.small_unit_note && <p role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">{data.small_unit_note}</p>}
             <Card title="Month by month"><HeatmapGrid heatmap={data.heatmap} rowLabel="Name" onOpen={setPerson} /></Card>
@@ -238,7 +238,7 @@ function RegionTab({ period, regions }: { period: string; regions: RegionOption[
   }, [regions, id]);
   const { data, error, loading } = useReport<RegionReport>(id ? () => getRegionReport(id, period) : null, [id, period]);
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="region-pick" className="text-xs font-semibold text-ink-600">Region</label>
         <select id="region-pick" className={field} value={id} onChange={(e) => setId(e.target.value)}>
@@ -249,7 +249,7 @@ function RegionTab({ period, regions }: { period: string; regions: RegionOption[
       {!regions.length && <Empty>No regions are available to you.</Empty>}
       <State loading={loading} error={error}>
         {data && (
-          <div className="space-y-5">
+          <div className="space-y-3">
             <GroupHeader summary={data.summary} title={data.region.name} />
             <Card title="Branches compared" note="Target versus actual for each branch."><BranchTable rows={data.branches} /></Card>
             <LeaversCard leavers={leaversOf(data.summary)} />
@@ -266,14 +266,14 @@ function OrgTab({ period }: { period: string }) {
   return (
     <State loading={loading} error={error}>
       {data && (
-        <div className="space-y-5">
+        <div className="space-y-3">
           <GroupHeader summary={data.summary} title="Organisation" extra={<Stat label="KES vs target" value={fmtPct(data.kes.achievement_pct)} sub={`${fmtNum(data.kes.actual)} of ${fmtNum(data.kes.target)}`} />} />
           <div className="flex justify-end"><ExportButtons kind="org" period={period} /></div>
           <Card title="Category distribution by month" note="Replaces the JAN-OCT and H1 summary sheets."><DistributionChart rows={data.by_month} categories={data.scale.categories} /></Card>
           <Card title="Branch by month"><HeatmapGrid heatmap={data.heatmap} rowLabel="Branch" /></Card>
           <Card title="Target vs actual by branch"><BranchTable rows={data.branches} /></Card>
           <LeaversCard leavers={leaversOf(data.summary)} />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-2 lg:grid-cols-2">
             <Card title="Top movers" note={`Compared with ${data.previous.label}.`}><Movers rows={data.top_movers} /></Card>
             <Card title="Bottom movers"><Movers rows={data.bottom_movers} /></Card>
           </div>
@@ -362,7 +362,7 @@ export default function AdminPerformanceReports() {
   }, []);
   if (!boot) {
     return (
-      <div className="space-y-5">
+      <div className="space-y-3">
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Performance reports</h1>
         <p role="status" className="text-sm text-ink-500">Loading…</p>
       </div>
@@ -378,7 +378,7 @@ function ReportsPage({ boot }: { boot: Boot }) {
   const regions = boot.regions;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Performance reports</h1>
