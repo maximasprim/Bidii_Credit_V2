@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Download, ExternalLink, FileText, Film, Link2, Loader2, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, BookOpen, ClipboardCheck, Download, ExternalLink, Eye, FileText, Film, Link2, Loader2, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
 import { adminDelete, adminGet, adminPatch, adminPost, adminPostForm, getCurrentAdminRole } from "../../lib/adminApi";
 import { roleLabel } from "../../lib/roleAccess";
 import { useRoleCatalog } from "../../lib/roleCatalog";
+import TrainingPreview from "../../components/admin/TrainingPreview";
+import UnderlineTabs from "../../components/admin/UnderlineTabs";
 
 type Material = {
   id: string;
@@ -56,6 +58,7 @@ export default function AdminTraining() {
   const [editing, setEditing] = useState<Material | "new" | null>(null);
   const [ackFor, setAckFor] = useState<Material | null>(null);
   const [player, setPlayer] = useState<{ title: string; url: string } | null>(null);
+  const [preview, setPreview] = useState<Material | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -187,13 +190,14 @@ export default function AdminTraining() {
               <option value="materials">Materials</option>
               <option value="compliance">Who has acknowledged</option>
             </select>
-            {/* Tablets and up: the original tab pills. */}
-            <div className="hidden md:contents">
-              {(["materials", "compliance"] as const).map((v) => (
-                <button key={v} onClick={() => setView(v)} className={`rounded-full px-4 py-1.5 text-sm font-medium ${view === v ? "text-white" : "border border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`} style={view === v ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
-                  {v === "materials" ? "Materials" : "Who has acknowledged"}
-                </button>
-              ))}
+            {/* Tablets and up: underline tabs, the same look as the Staff Performance tabs. */}
+            <div className="hidden min-w-0 flex-1 md:flex">
+              <UnderlineTabs
+                label="Training views"
+                value={view}
+                onChange={(k) => setView(k as "materials" | "compliance")}
+                tabs={[{ key: "materials", label: "Materials", icon: BookOpen }, { key: "compliance", label: "Who has acknowledged", icon: ClipboardCheck }]}
+              />
             </div>
           </>
         )}
@@ -271,15 +275,13 @@ export default function AdminTraining() {
         </div>
       ) : (
         <>
-          <div className="mb-4 hidden flex-wrap items-center gap-2 md:flex">
-            <button onClick={() => setCategory("")} className={`rounded-full px-3 py-1 text-xs font-semibold ${category === "" ? "text-white" : "border border-mist-200 bg-surface text-ink-700"}`} style={category === "" ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
-              All ({total})
-            </button>
-            {Object.entries(categories).map(([key, label]) => (
-              <button key={key} onClick={() => setCategory(key)} className={`rounded-full px-3 py-1 text-xs font-semibold ${category === key ? "text-white" : "border border-mist-200 bg-surface text-ink-700"}`} style={category === key ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
-                {label} ({data?.counts[key] ?? 0})
-              </button>
-            ))}
+          <div className="mb-4 hidden md:flex">
+            <UnderlineTabs
+              label="Categories"
+              value={category}
+              onChange={setCategory}
+              tabs={[{ key: "", label: "All", count: total }, ...Object.entries(categories).map(([key, label]) => ({ key, label, count: data?.counts[key] ?? 0 }))]}
+            />
           </div>
           <div className="mb-4 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center md:gap-3">
             <div className="relative col-span-2 w-full md:w-72">
@@ -338,10 +340,14 @@ export default function AdminTraining() {
                     <p className="mt-2 text-xs text-ink-500">For: {m.audience_roles.length ? m.audience_roles.map(roleLabel).join(", ") : "everyone"}</p>
                   )}
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <button onClick={() => open(m)} disabled={busyId === m.id} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--color-navy-950)" }}>
-                      {busyId === m.id ? <Loader2 size={13} className="animate-spin" /> : m.kind === "link" ? <ExternalLink size={13} /> : <FileText size={13} />}
-                      {m.kind === "video" ? "Watch" : m.kind === "link" ? "Open link" : "Open"}
-                    </button>
+                    {m.kind === "document" ? (
+                      <button onClick={() => setPreview(m)} title="Preview" aria-label="Preview" className="rounded-xl border border-mist-200 p-1.5 text-ink-700 hover:bg-mist-50"><Eye size={14} /></button>
+                    ) : (
+                      <button onClick={() => open(m)} disabled={busyId === m.id} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--color-navy-950)" }}>
+                        {busyId === m.id ? <Loader2 size={13} className="animate-spin" /> : m.kind === "link" ? <ExternalLink size={13} /> : <FileText size={13} />}
+                        {m.kind === "video" ? "Watch" : "Open link"}
+                      </button>
+                    )}
                     {m.kind !== "link" && (
                       <button onClick={() => open(m, true)} disabled={busyId === m.id} title="Download" className="rounded-xl border border-mist-200 p-1.5 text-ink-700 hover:bg-mist-50 disabled:opacity-50"><Download size={14} /></button>
                     )}
@@ -372,6 +378,7 @@ export default function AdminTraining() {
 
       {editing && <MaterialModal material={editing === "new" ? null : editing} categories={categories} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
       {ackFor && <AckDrawer material={ackFor} onClose={() => setAckFor(null)} />}
+      {preview && <TrainingPreview id={preview.id} title={preview.title} fileName={preview.file_name} onClose={() => setPreview(null)} onDownload={() => open(preview, true)} />}
       {player && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setPlayer(null)}>
           <div className="w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
