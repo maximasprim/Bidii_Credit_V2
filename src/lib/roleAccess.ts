@@ -79,7 +79,7 @@ export const MENU_REGISTRY: { path: string; label: string }[] = [
   { path: "/admin/loan-terms", label: "Products" },
   { path: "/admin/branches", label: "Branches" },
   { path: "/admin/loan-routing", label: "Loan Routing" },
-  { path: "/admin/users", label: "Admin Users" },
+  { path: "/admin/users", label: "System Users" },
   { path: "/admin/role-permissions", label: "Roles & Permissions" },
   { path: "/admin/tasks", label: "Tasks" },
   { path: "/admin/training", label: "Training & Orientation" },

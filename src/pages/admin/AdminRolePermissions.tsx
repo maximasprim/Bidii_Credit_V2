@@ -129,7 +129,7 @@ export default function AdminRolePermissions() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div>
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>
           Roles & Permissions

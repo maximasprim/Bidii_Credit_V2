@@ -23,15 +23,28 @@ export default function RichTextEditor({ value, onChange, maxLength = 4000, rows
   const apply = (next: string, a: number, b: number) => { pending.current = [a, b]; onChange(next.slice(0, maxLength)); };
   const sel = () => { const t = ref.current; return { s: t?.selectionStart ?? value.length, e: t?.selectionEnd ?? value.length }; };
 
-  /** Puts marks around the selection, or takes them off if they are already there. */
+  /** Puts marks around the selection, or takes them off if they are already there. Spaces at the edges of the selection stay outside the marks (so "*word *" never happens). */
   function wrap(mark: string, placeholder: string) {
-    const { s, e } = sel();
+    let { s, e } = sel();
+    while (s < e && /\s/.test(value[s])) s++;
+    while (e > s && /\s/.test(value[e - 1])) e--;
+    const star = mark[0] === "*";
+    const run = (from: number, step: number) => { let n = 0; for (let i = from; value[i] === "*"; i += step) n++; return n; };
+    // Is the mark already there? For * and ** the stars are counted, because ** (bold) must not be mistaken for * (italic): 1 or 3 stars = italic, 2 or 3 = bold.
+    const has = (l: number, r: number) => {
+      if (!star) return value.slice(s - mark.length, s) === mark && value.slice(e, e + mark.length) === mark;
+      const n = Math.min(l, r);
+      return mark.length === 1 ? n % 2 === 1 : n >= 2;
+    };
     const chosen = value.slice(s, e);
-    if (chosen.length >= mark.length * 2 && chosen.startsWith(mark) && chosen.endsWith(mark)) {
+    // marks inside the selection, e.g. the user selected "**word**" including the stars
+    const lead = star ? run(s, 1) : 0;
+    const trail = star ? run(e - 1, -1) : 0;
+    if (chosen.length >= mark.length * 2 && (star ? has(lead, trail) && lead + trail < chosen.length + 1 : chosen.startsWith(mark) && chosen.endsWith(mark))) {
       const inner = chosen.slice(mark.length, chosen.length - mark.length);
       return apply(value.slice(0, s) + inner + value.slice(e), s, s + inner.length);
     }
-    if (value.slice(s - mark.length, s) === mark && value.slice(e, e + mark.length) === mark) {
+    if (has(star ? run(s - 1, -1) : 0, star ? run(e, 1) : 0)) {
       return apply(value.slice(0, s - mark.length) + chosen + value.slice(e + mark.length), s - mark.length, e - mark.length);
     }
     const text = chosen || placeholder;

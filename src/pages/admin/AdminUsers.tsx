@@ -42,7 +42,7 @@ export default function AdminUsers() {
   const needsBranch = (role: string) => role === "loan_officer" || roleCatalog.find((r) => r.key === role)?.loan_view === "own_branch";
   const [jobRoles, setJobRoles] = useState<PerformanceRole[]>([]);
   const [newJobRoleId, setNewJobRoleId] = useState("");
-  usePageMeta("Admin Users");
+  usePageMeta("System Users");
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [listError, setListError] = useState<string | null>(null);
   const [reloadTrigger, setReloadTrigger] = useState(0);
@@ -240,7 +240,7 @@ export default function AdminUsers() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div className="rounded-2xl border border-mist-200 bg-surface p-5">
         <h2 className="mb-4 font-display text-sm font-bold" style={{ color: "var(--color-ink-900)" }}>
           Add a new admin or loan officer
@@ -251,7 +251,7 @@ export default function AdminUsers() {
             {createError}
           </div>
         )}
-        <form onSubmit={onCreate} className="flex flex-wrap items-end gap-3">
+        <form onSubmit={onCreate} className="flex flex-wrap items-end gap-2">
           <div className="min-w-[200px] flex-1">
             <label htmlFor="new-full-name" className="mb-1.5 block text-sm text-ink-500">Full name</label>
             <input

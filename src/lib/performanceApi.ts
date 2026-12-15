@@ -180,6 +180,7 @@ export const createRatingScale = (payload: ScaleInput) => adminPost<{ data: Rati
 export const previewRatingScale = (categories: CategoryBand[], scores: number[]) =>
   adminPost<ScalePreview>(`${BASE}/scales/preview`, { categories, scores });
 
+export const getStaffLoginRoles = () => adminGet<{ items: { key: string; label: string }[] }>(`${BASE}/staff-login-roles`);
 export const getLinkableUsers = () => adminGet<{ items: LinkableUser[] }>(`${BASE}/staff/linkable-users`);
 
 /** Shared colour treatment for the four categories, reused by every performance chart and badge. */

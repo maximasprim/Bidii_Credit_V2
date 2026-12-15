@@ -4,6 +4,7 @@ import {
   createStaff,
   getLevels,
   getLinkableUsers,
+  getStaffLoginRoles,
   getPerformanceRoles,
   getStaff,
   getUnits,
@@ -16,7 +17,6 @@ import {
   type StaffProfile,
   type StaffStatus,
 } from "../../lib/performanceApi";
-import { useAdminAuth } from "../../lib/AdminAuthContext";
 import { usePageMeta } from "../../lib/usePageMeta";
 import StatusBadge from "../../components/admin/StatusBadge";
 import StaffCoverageEditor from "../../components/admin/performance/StaffCoverageEditor";
@@ -79,12 +79,14 @@ const toPayload = (f: Form): StaffInput => ({
 
 export default function AdminPerformance() {
   usePageMeta("Staff Performance");
-  const { role } = useAdminAuth();
   const { can } = usePerformanceCapabilities();
   const canEdit = can("staff.manage");
   const [makeLogin, setMakeLogin] = useState(false);
   const [loginName, setLoginName] = useState("");
   const [loginPass, setLoginPass] = useState("");
+  const canLogin = can("staff.create_login"); // HR and administrators by default; an administrator can change this under Roles & permissions
+  const [loginRole, setLoginRole] = useState("staff");
+  const [loginRoles, setLoginRoles] = useState<{ key: string; label: string }[]>([]);
 
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [managers, setManagers] = useState<StaffProfile[]>([]); // unfiltered, so filters never hide a valid manager
@@ -181,6 +183,13 @@ export default function AdminPerformance() {
       setForm(toForm(target));
       setEditingId(target.id);
     }
+    setMakeLogin(false);
+    setLoginName("");
+    setLoginPass("");
+    setLoginRole("staff");
+    if (canEdit && canLogin) {
+      getStaffLoginRoles().then((d) => setLoginRoles(d.items)).catch(() => setLoginRoles([]));
+    }
     if (canEdit) {
       getLinkableUsers().then((d) => setLinkable(d.items)).catch(() => setLinkable([]));
     }
@@ -195,11 +204,11 @@ export default function AdminPerformance() {
     setSaving(true);
     setFormError(null);
     try {
+      const login = makeLogin && canLogin ? { username: loginName.trim(), password: loginPass, role: loginRole } : null;
       if (editingId === "new") {
-        const login = makeLogin && role === "admin" ? { username: loginName.trim(), password: loginPass, role: "staff" } : null;
         await createStaff({ ...toPayload(form), ...(login ? { admin_user_id: null, login } : {}) });
       }
-      else if (editingId) await updateStaff(editingId, toPayload(form));
+      else if (editingId) await updateStaff(editingId, { ...toPayload(form), ...(login ? { login } : {}) });
       setEditingId(null);
       reload();
     } catch (err) {
@@ -314,7 +323,7 @@ export default function AdminPerformance() {
                   <option key={u.id} value={u.id}>{u.username}{u.role ? ` (${u.role})` : ""}</option>
                 ))}
               </select>
-              {editingId === "new" && role === "admin" && !form.admin_user_id && (
+              {canLogin && (editingId === "new" || (currentLinked && !currentLinked.admin_user_id)) && !form.admin_user_id && (
                 <div className="sm:col-span-2 space-y-2 rounded-xl border border-mist-200 p-3">
                   <label className="flex items-center gap-2 text-sm text-ink-700">
                     <input type="checkbox" checked={makeLogin} onChange={(e) => setMakeLogin(e.target.checked)} />
@@ -322,6 +331,9 @@ export default function AdminPerformance() {
                   </label>
                   {makeLogin && (
                     <div className="grid gap-2 sm:grid-cols-2">
+                      <select className={`${input} sm:col-span-2`} value={loginRole} onChange={(e) => setLoginRole(e.target.value)} aria-label="Access role for the login">
+                        {(loginRoles.some((r) => r.key === "staff") ? loginRoles : [{ key: "staff", label: "Staff" }, ...loginRoles]).map((r) => <option key={r.key} value={r.key}>Access role: {r.label}</option>)}
+                      </select>
                       <input className={input} placeholder="Username" autoComplete="off" value={loginName} onChange={(e) => setLoginName(e.target.value)} />
                       <input className={input} type="password" placeholder="Temporary password (8+ characters)" autoComplete="new-password" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} />
                     </div>

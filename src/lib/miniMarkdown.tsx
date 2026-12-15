@@ -14,19 +14,22 @@ type Rule = { re: RegExp; make: (m: RegExpExecArray, key: string, colour?: strin
 
 const rules: Rule[] = [
   { re: /\[([^\]\n]{1,200})\]\(([^)\s]{1,500})\)/, make: (m, key, colour) => link(m[1], m[2], key, colour) },
+  { re: /\*\*\*(?=\S)(.+?)\*\*\*/, make: (m, key, colour) => <strong key={key} className="font-bold"><em>{inline(m[1].trimEnd(), key, colour)}</em></strong> }, // ***bold and italic***
   { re: /\*\*(?=\S)(.+?)\*\*/, make: (m, key, colour) => <strong key={key} className="font-bold">{inline(m[1].trimEnd(), key, colour)}</strong> }, // "**To qualify: **" (a space before the closing marks) still counts
-  { re: /(?<![*\w])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![*\w])/, make: (m, key, colour) => <em key={key}>{inline(m[1], key, colour)}</em> },
-  { re: /(?<!\w)_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/, make: (m, key, colour) => <em key={key}>{inline(m[1], key, colour)}</em> },
+  // italic: a space just before the closing mark ("*word *") still counts, like bold above
+  { re: /(?<![*\w])\*(?=[^\s*])(.+?)(?<=[^*])\*(?![*\w])/, make: (m, key, colour) => <em key={key}>{inline(m[1].trimEnd(), key, colour)}</em> },
+  { re: /(?<!\w)_(?=[^\s_])(.+?)(?<=[^_])_(?!\w)/, make: (m, key, colour) => <em key={key}>{inline(m[1].trimEnd(), key, colour)}</em> },
   { re: /~~(?=\S)(.+?)(?<=\S)~~/, make: (m, key, colour) => <s key={key}>{inline(m[1], key, colour)}</s> },
   { re: /`([^`\n]{1,200})`/, make: (m, key) => <code key={key} className="rounded bg-mist-100 px-1 py-0.5 text-[0.9em]">{m[1]}</code> },
 ];
 
 function link(text: string, url: string, key: string, colour?: string): ReactNode {
+  const words = inline(text, key, colour); // bold/italic inside link words works too
   const style = colour ? { color: colour } : undefined;
   const cls = "font-semibold underline underline-offset-2 hover:opacity-80";
-  if (!SAFE.test(url)) return text; // an unsafe address is shown as plain words
-  if (url.startsWith("/")) return <Link key={key} to={url} className={cls} style={style}>{text}</Link>;
-  return <a key={key} href={url} target={url.toLowerCase().startsWith("https") ? "_blank" : undefined} rel="noopener noreferrer" className={cls} style={style}>{text}</a>;
+  if (!SAFE.test(url)) return <span key={key}>{words}</span>; // an unsafe address is shown as plain words
+  if (url.startsWith("/")) return <Link key={key} to={url} className={cls} style={style}>{words}</Link>;
+  return <a key={key} href={url} target={url.toLowerCase().startsWith("https") ? "_blank" : undefined} rel="noopener noreferrer" className={cls} style={style}>{words}</a>;
 }
 
 /** Marks inside one line of text. */
