@@ -1119,7 +1119,7 @@ export interface WeeklyView {
 }
 export const getWeekly = () => adminGet<WeeklyView>(`/api/admin/performance/ops/weekly`);
 
-// ---- Phase 6c: 360 feedback ------------------------------------------------------------------------------------------------
+// ---- Phase 6c: Colleague feedback (360°) ------------------------------------------------------------------------------------------------
 
 const F360 = `/api/admin/performance/feedback360`;
 export interface F360Cycle { id: string; name: string; status: "draft" | "open" | "closed" | "released"; min_group: number; closes_on: string | null }

@@ -141,7 +141,7 @@ function MyResults({ initial }: { initial: F360Results[] | null }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="myres-h" className="space-y-3">
-      <h2 id="myres-h" className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>My 360 results</h2>
+      <h2 id="myres-h" className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>My colleague feedback results</h2>
       {items.map((r, i) => <ResultsView key={i} r={r} />)}
     </section>
   );
@@ -157,7 +157,7 @@ function TeamResults({ initial }: { initial: F360Results[] | null }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="teamres-h" className="space-y-3">
-      <h2 id="teamres-h" className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>360 results for the people I manage</h2>
+      <h2 id="teamres-h" className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>Colleague feedback results for the people I manage</h2>
       {items.map((r, i) => <ResultsView key={i} r={r} />)}
     </section>
   );
@@ -197,7 +197,7 @@ function Manage({ initialCycles, initialPeople }: { initialCycles: F360Cycle[] |
   const NEXT: Record<string, "open" | "closed" | "released" | undefined> = { draft: "open", open: "closed", closed: "released" };
   return (
     <section aria-labelledby="f360-h" className="space-y-3">
-      <h2 id="f360-h" className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>Run a 360 round (HR)</h2>
+      <h2 id="f360-h" className="font-display text-base font-bold" style={{ color: "var(--color-ink-900)" }}>Run a colleague feedback round (HR)</h2>
       <p className="text-xs text-ink-500">Development only: results never affect a score, rating or improvement plan. People are asked together with their manager, direct reports and peers; small groups stay hidden.</p>
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-xs text-ink-600"><span className="block font-semibold">New round</span><input className={`${input} w-64`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="Branch managers 2026" /></label>
@@ -254,7 +254,7 @@ const val = <T,>(r: PromiseSettledResult<T>): T | null => (r.status === "fulfill
 
 /** Fetches every section together and shows the page only when all of them have arrived (a section you may not see simply stays hidden). */
 export default function AdminPerformanceFeedback() {
-  usePageMeta("360 feedback");
+  usePageMeta("Colleague feedback (360°)");
   const [boot, setBoot] = useState<Boot | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -268,18 +268,18 @@ export default function AdminPerformanceFeedback() {
   }, []);
   if (!boot) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
         <div>
-          <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>360° feedback</h1>
+          <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Colleague feedback (360°)</h1>
         </div>
         <p role="status" className="text-sm text-ink-500">Loading…</p>
       </div>
     );
   }
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div>
-        <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>360° feedback</h1>
+        <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Colleague feedback (360°)</h1>
         <p className="text-sm text-ink-500">Confidential development feedback for managers. Your answers are anonymous within a group of at least three.</p>
       </div>
       <Requests initial={boot.requests} />

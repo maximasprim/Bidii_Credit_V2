@@ -34,7 +34,7 @@ const TABS: Tab[] = [
   { to: "/admin/performance/entries", label: "Monthly figures", icon: CalendarClock },
   { to: "/admin/performance/reports", label: "Reports", icon: FileText },
   { to: "/admin/performance/operations", label: "Operations", icon: Settings2 },
-  { to: "/admin/performance/feedback", label: "360 feedback", icon: MessageCircle },
+  { to: "/admin/performance/feedback", label: "Colleague feedback (360°)", icon: MessageCircle },
   { to: "/admin/performance/surveys", label: "Surveys", icon: ClipboardList, needs: ["surveys.manage"] },
   { to: "/admin/performance/cascade", label: "Goal cascading", icon: ListChecks },
   { to: "/admin/performance/pack", label: "Board pack", icon: Briefcase },

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getWeekly, type WeeklyView } from "../../../lib/performanceApi";
 
@@ -10,14 +10,14 @@ export type WeeklyInitial = { value: WeeklyView | null };
 /** `initial` (optional) is what the page already fetched, so the section shows with the rest of the page. */
 export default function WeeklyViewSection({ initial }: { initial?: WeeklyInitial }) {
   const [w, setW] = useState<WeeklyView | null>(initial ? initial.value : null);
-  const seeded = useRef(!!initial);
   useEffect(() => {
-    if (seeded.current) { seeded.current = false; return; }
+    if (initial) return; // the page already loaded it; fetching again would swap the content in a moment later
     let cancelled = false;
     getWeekly().then((d) => !cancelled && setW(d)).catch(() => undefined);
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!w || (w.team_size === 0 && w.to_verify.length === 0)) return null;
   return (

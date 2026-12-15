@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CalendarClock, Check, ChevronRight, Flag, ShieldCheck, Users } from "lucide-react";
 import {
@@ -15,15 +15,16 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : "That didn't work.
 /** Loads one section; a section the caller isn't allowed to see simply doesn't render. */
 function useSection<T>(fn: () => Promise<T>, initial?: { value: T | null }) {
   const [data, setData] = useState<T | null>(initial ? initial.value : null);
-  const seeded = useRef(!!initial);
   const load = useCallback(() => {
     fn().then(setData).catch(() => setData(null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (seeded.current) { seeded.current = false; return; } // the page already supplied the first load
-    load();
-  }, [load]);
+    // The page already supplied the first load. (A "skip once" flag is not enough: in development React runs effects twice, and the
+    // second run would fetch again and swap the content in a moment later, so things appeared at different times.)
+    if (!initial) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return [data, load] as const;
 }
 
@@ -140,12 +141,12 @@ function Tracker({ items, reload }: { items: TrackedAction[]; reload: () => void
 
 function Timeline({ initialPeople }: { initialPeople?: StaffProfile[] }) {
   const [people, setPeople] = useState<StaffProfile[]>(initialPeople ?? []);
-  const seeded = useRef(initialPeople !== undefined);
   const [id, setId] = useState("");
   const [loaded, setLoaded] = useState<{ id: string; items: TimelineEvent[] } | null>(null);
   useEffect(() => {
-    if (seeded.current) { seeded.current = false; return; }
+    if (initialPeople !== undefined) return; // the page already loaded the people
     getStaff().then((d) => setPeople(d.items)).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!id) return;
@@ -328,11 +329,17 @@ export default function AdminPerformanceOps() {
   }, []);
   if (!boot) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-2" role="status" aria-label="Loading the operations page">
         <div>
           <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Operations</h1>
+          <p className="text-sm text-ink-500">What is due, open follow-ups and the checks that keep the numbers trustworthy. You see only what your role allows.</p>
         </div>
-        <p role="status" className="text-sm text-ink-500">Loading…</p>
+        {/* The page is held back until every part has arrived, so it appears in one go; this outline keeps its place meanwhile. */}
+        <div aria-hidden="true" className="grid animate-pulse grid-cols-2 gap-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i} className="h-[7.5rem] rounded-2xl border border-mist-200 bg-surface" />)}
+        </div>
+        <div aria-hidden="true" className="h-[3.25rem] animate-pulse rounded-2xl border border-mist-200 bg-surface" />
+        <div aria-hidden="true" className="h-56 animate-pulse rounded-2xl border border-mist-200 bg-surface" />
       </div>
     );
   }

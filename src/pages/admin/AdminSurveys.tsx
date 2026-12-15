@@ -47,7 +47,7 @@ export default function AdminSurveys() {
       <SurveySubnav />
       <div>
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Surveys</h1>
-        <p className="text-sm text-ink-500">Build a guided questionnaire, choose who answers, and read the results. Surveys never affect anyone's score. (360 feedback about a person is under the 360 feedback tab.)</p>
+        <p className="text-sm text-ink-500">Build a guided questionnaire, choose who answers, and read the results. Surveys never affect anyone's score. (Feedback about one person is under the Colleague feedback tab.)</p>
       </div>
       <form onSubmit={(e) => void create(e)} className="flex flex-wrap items-end gap-2 rounded-2xl border border-mist-200 bg-surface p-4">
         <label className="min-w-[240px] flex-1 text-xs text-ink-500">
