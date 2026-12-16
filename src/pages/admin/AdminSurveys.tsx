@@ -43,7 +43,7 @@ export default function AdminSurveys() {
   if (!items && !error) return <p className="text-sm text-ink-500">Loading…</p>;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <SurveySubnav />
       <div>
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>Surveys</h1>
