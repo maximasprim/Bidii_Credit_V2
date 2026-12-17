@@ -184,7 +184,7 @@ export default function AdminLayout() {
                 {/* Admin Portal */}
                 <div className="flex flex-col justify-center">
                   <span className="font-medium text-ember-500">
-                    Admin
+                    Staff
                   </span>
 
                   <span className="text-xs italic font-medium text-gray-500">

@@ -290,6 +290,7 @@ function CascadePage({ boot }: { boot: Boot }) {
                         <ChevronDown size={16} className={`shrink-0 text-ink-500 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden="true" />
                         <span className="font-bold text-ink-900">{r.name}</span>
                         <span className="text-xs text-ink-500">{r.units.length} branch{r.units.length === 1 ? "" : "es"}</span>
+                        {(r.units_without_eligible_staff ?? 0) > 0 && <span className="text-xs text-ink-500" title="These units have no staff whose role carries this KPI, so there is nobody to split to.">· {r.units_without_eligible_staff} with no staff on this KPI</span>}
                       </button>
                     }
                     target={r.target}

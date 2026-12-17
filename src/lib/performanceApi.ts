@@ -1153,7 +1153,7 @@ export type CascadeLevel = "company" | "region" | "unit";
 export interface CascadeGap { gap: number | null; state: "balanced" | "unallocated" | "over" | "no_target" }
 export interface CascadePerson { profile_id: string; name: string; target: number | null }
 export interface CascadeUnit extends CascadeGap { unit_id: string; name: string | null; target: number | null; individuals_total: number; people_without_target: number; people: CascadePerson[] }
-export interface CascadeRegion extends CascadeGap { region_id: string | null; name: string; target: number | null; units_total: number; units: CascadeUnit[] }
+export interface CascadeRegion extends CascadeGap { region_id: string | null; name: string; target: number | null; units_total: number; units: CascadeUnit[]; units_without_eligible_staff?: number }
 export interface CascadeTree { kpi: string; month: string; company: (CascadeGap & { target: number | null; regions_total: number }) | null; regions: CascadeRegion[]; note: string }
 export interface CascadeProposal { level: CascadeLevel; entity_id: string; child_level: string; parent: string; parent_target: number; rows: { child_id: string; name: string; current: number | null; proposed: number; change: number }[]; basis: string }
 export const cascadeKpis = () => adminGet<{ items: { key: string; label: string; unit: string }[] }>(`${CASC}/kpis`);
