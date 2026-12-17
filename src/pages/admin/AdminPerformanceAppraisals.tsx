@@ -153,7 +153,7 @@ export default function AdminPerformanceAppraisals() {
       <div className="space-y-3">
         <style>{MOTION_CSS}</style>
         {header}
-        <div role="status" aria-label="Loading appraisals" className="space-y-4">
+        <div role="status" aria-label="Loading appraisals" className="space-y-3">
           <div className="h-36 animate-pulse rounded-2xl border border-mist-200 bg-surface" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-20 animate-pulse rounded-2xl border border-mist-200 bg-surface" />)}</div>
           <div className="h-64 animate-pulse rounded-2xl border border-mist-200 bg-surface" />
