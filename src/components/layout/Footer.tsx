@@ -135,6 +135,7 @@ export default function Footer() {
               <li><Link to="/news" className="transition-colors hover:text-white">News &amp; Insights</Link></li>
               <li><Link to="/downloads" className="transition-colors hover:text-white">Downloads</Link></li>
               <li><Link to="/branches" className="transition-colors hover:text-white">Branch Locator</Link></li>
+              {/* <li><Link to="/admin/login" className="transition-colors hover:text-white">Staff Portal</Link></li> */}
             </ul>
           </div>
 

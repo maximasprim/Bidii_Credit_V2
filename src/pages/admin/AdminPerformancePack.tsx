@@ -132,7 +132,7 @@ export default function AdminPerformancePack() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold text-ink-900">Monthly board pack</h1>
-          <p className="text-sm text-ink-600">One page for the board or CEO: company, region and branch figures only. No individual is named.</p>
+          <p className="text-sm text-ink-700">One page for the board or CEO: company, region and branch figures only. No individual is named.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-sm text-ink-700">Month
