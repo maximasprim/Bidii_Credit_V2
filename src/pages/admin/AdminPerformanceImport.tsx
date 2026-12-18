@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, AlertTriangle, Check, Download, Info, Upload } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, Check, CheckCircle2, Download, FileSpreadsheet, FlaskConical, Info, Loader2, RotateCcw, ShieldCheck, Upload } from "lucide-react";
 import toast from "react-hot-toast";
 import { usePageMeta } from "../../lib/usePageMeta";
 import ImportVersions from "../../components/admin/performance/ImportVersions";
+import ConfirmDialog from "../../components/admin/performance/ConfirmDialog";
 import {
   commitImport,
   discardImport,
@@ -29,11 +30,21 @@ import {
   type PerformanceUnit,
 } from "../../lib/performanceApi";
 
-const input = "rounded-lg border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 focus:outline-none";
-const card = "rounded-2xl border border-mist-200 bg-surface p-5";
+const ring = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-500";
+const input = `rounded-lg border border-mist-200 bg-surface px-3 py-2 text-sm text-ink-700 ${ring}`;
+const card = "im-rise rounded-2xl border border-mist-200 bg-surface p-5 shadow-sm";
 const heading = { color: "var(--color-ink-900)" } as const;
-const btn = "rounded-lg border border-mist-200 px-3 py-2 text-sm font-semibold text-ink-700 disabled:opacity-50";
-const primary = "rounded-lg bg-ink-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
+const btn = `inline-flex items-center gap-1.5 rounded-full border border-mist-200 bg-surface px-4 py-2 text-sm font-semibold text-ink-700 transition hover:bg-mist-50 disabled:cursor-not-allowed disabled:opacity-50 ${ring}`;
+const primary = `inline-flex items-center gap-2 rounded-full bg-navy-800 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:opacity-50 ${ring}`;
+
+/** Gentle motion; the app already switches animations off for people who ask for less motion. */
+const MOTION_CSS = `
+@keyframes im-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes im-reveal { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.im-rise { animation: im-rise .45s cubic-bezier(.2,.7,.2,1) both; }
+.im-reveal { animation: im-reveal .3s ease-out both; }
+html { scroll-behavior: smooth; }
+`;
 
 const COUNT_LABELS: [string, string][] = [
   ["units_created", "New branches/teams"],
@@ -64,6 +75,18 @@ const OPTION_LABELS: [keyof ImportOptionsState, string][] = [
 const monthName = (ym: string) => new Date(`${ym}-01T00:00:00`).toLocaleString("en-KE", { month: "short", year: "numeric" });
 const kes = (n: number) => n.toLocaleString("en-KE");
 
+function SectionTitle({ n, title, hint, id }: { n?: number; title: string; hint?: ReactNode; id?: string }) {
+  return (
+    <div className="mb-4 flex items-start gap-3">
+      {n !== undefined && <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">{n}</span>}
+      <div>
+        <h2 id={id} className="font-display text-base font-bold" style={heading}>{title}</h2>
+        {hint && <p className="mt-0.5 text-xs text-ink-500">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
 function SeverityIcon({ severity }: { severity: ImportIssue["severity"] }) {
   if (severity === "error") return <AlertCircle size={14} className="mt-0.5 shrink-0 text-red-600" aria-label="Error" />;
   if (severity === "warning") return <AlertTriangle size={14} className="mt-0.5 shrink-0 text-amber-600" aria-label="Warning" />;
@@ -76,16 +99,23 @@ function Issues({ issues, counts, dropped }: { issues: ImportIssue[]; counts: Re
     for (const i of issues) map.set(i.code, [...(map.get(i.code) ?? []), i]);
     return [...map.entries()].sort((a, b) => (a[1][0].severity === "warning" ? 0 : 1) - (b[1][0].severity === "warning" ? 0 : 1));
   }, [issues]);
-  if (groups.length === 0) return <p className="text-sm text-ink-500">No data-quality problems found.</p>;
+  if (groups.length === 0) return <p className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 size={16} aria-hidden="true" /> No data-quality problems found.</p>;
+  const totals = { error: 0, warning: 0, info: 0 };
+  for (const [code, list] of groups) totals[list[0].severity] += counts[code] ?? list.length;
   return (
     <div className="space-y-2">
+      <div className="mb-1 flex flex-wrap gap-2 text-xs font-semibold">
+        {totals.error > 0 && <span className="rounded-full bg-red-50 px-2.5 py-1 text-red-700">{totals.error.toLocaleString("en-KE")} errors</span>}
+        {totals.warning > 0 && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-800">{totals.warning.toLocaleString("en-KE")} warnings</span>}
+        {totals.info > 0 && <span className="rounded-full bg-mist-50 px-2.5 py-1 text-ink-700">{totals.info.toLocaleString("en-KE")} notes</span>}
+      </div>
       {groups.map(([code, list]) => (
-        <details key={code} className="rounded-lg border border-mist-200 px-3 py-2" open={list[0].severity !== "info"}>
-          <summary className="flex cursor-pointer items-start gap-2 text-sm font-semibold text-ink-700">
+        <details key={code} className="group rounded-xl border border-mist-200 px-3 py-2 open:bg-mist-50/60" open={list[0].severity !== "info"}>
+          <summary className={`flex cursor-pointer items-start gap-2 text-sm font-semibold text-ink-700 ${ring}`}>
             <SeverityIcon severity={list[0].severity} />
             <span>{(counts[code] ?? list.length).toLocaleString("en-KE")} × {code.replace(/_/g, " ")}</span>
           </summary>
-          <ul className="mt-2 space-y-1 text-xs text-ink-600">
+          <ul className="mt-2 space-y-1 border-t border-mist-200 pt-2 text-xs text-ink-700">
             {list.slice(0, 40).map((i, n) => <li key={n}>{i.sheet ? <span className="font-semibold">{i.sheet}{i.row ? ` row ${i.row}` : ""}: </span> : null}{i.message}</li>)}
             {list.length > 40 && <li>…and {list.length - 40} more.</li>}
           </ul>
@@ -96,14 +126,21 @@ function Issues({ issues, counts, dropped }: { issues: ImportIssue[]; counts: Re
   );
 }
 
+const NAME_STATE: Record<string, string> = {
+  ambiguous: "border-amber-200 bg-amber-50 text-amber-800",
+  matched: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  new: "border-ember-100 bg-ember-100 text-ember-600",
+  team_row: "border-mist-200 bg-mist-50 text-ink-500",
+};
+
 function NameRow({ n, onDecide }: { n: ImportName; onDecide: (key: string, d: NonNullable<ImportDecisionsBody["staff"]>[string]) => void }) {
   const label = n.state === "ambiguous" ? "Needs a decision" : n.state === "matched" ? `Matches ${n.matched_name ?? "an existing person"}` : n.state === "team_row" ? "Team row (skipped)" : n.state === "new" ? "New person" : "Decided";
   const value = n.action === "match" && n.profile_id ? `match:${n.profile_id}` : (n.action ?? "");
   return (
-    <tr className="border-t border-mist-200 align-top text-ink-700">
-      <td className="py-2 pr-3 font-medium">{n.name}<span className="block text-xs font-normal text-ink-500">{n.sheets.join(", ")}</span></td>
-      <td className="py-2 pr-3 text-xs">{label}</td>
-      <td className="py-2">
+    <tr className="border-t border-mist-200 align-top text-ink-700 transition-colors hover:bg-mist-50">
+      <td className="py-2.5 pr-3 font-medium text-ink-900">{n.name}<span className="block text-xs font-normal text-ink-500">{n.sheets.join(", ")}</span></td>
+      <td className="py-2.5 pr-3"><span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${NAME_STATE[n.state] ?? "border-navy-700 bg-mist-50 text-ink-700"}`}>{label}</span></td>
+      <td className="py-2.5">
         <select
           aria-label={`What to do with ${n.name}`}
           className={`${input} w-full min-w-[220px]`}
@@ -124,6 +161,8 @@ function NameRow({ n, onDecide }: { n: ImportName; onDecide: (key: string, d: No
     </tr>
   );
 }
+
+const JUMPS = [["imp-1", "Sheets"], ["imp-2", "People"], ["imp-3", "Options"], ["imp-4", "Checks"], ["imp-5", "Import"]] as const;
 
 function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPreview; units: PerformanceUnit[]; roles: PerformanceRole[]; onChange: (p: ImportPreview) => void; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -170,32 +209,46 @@ function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPr
   if (result) {
     return (
       <section className={card}>
-        <h2 className="mb-2 flex items-center gap-1.5 font-display text-sm font-bold" style={heading}><Check size={15} className="text-green-700" /> Imported</h2>
+        <div className="mb-4 flex items-center gap-3">
+          <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600"><Check size={22} /></span>
+          <div>
+            <h2 className="font-display text-base font-bold" style={heading}>Imported</h2>
+            <p className="text-xs text-ink-500">The workbook is now in the system.</p>
+          </div>
+        </div>
         <CountTable counts={result.counts} />
-        <p className="mt-3 text-xs text-ink-500">Imported figures are marked verified, entered by "import". You can undo this run from the list of past imports.</p>
-        <Link to="/admin/performance" className={`${btn} mt-3 inline-block`}>Back to Staff Performance</Link>
+        <p className="mt-4 text-xs text-ink-500">Imported figures are marked verified, entered by "import". You can undo this run from the list of past imports.</p>
+        <Link to="/admin/performance" className={`${btn} mt-4`}>Back to Staff Performance <ArrowRight size={14} aria-hidden="true" /></Link>
       </section>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <section className={card}>
-        <h2 className="mb-1 font-display text-sm font-bold" style={heading}>1. Which sheet is which branch or team?</h2>
-        <p className="mb-3 text-xs text-ink-500">Workbook {preview.original_name} · year {preview.year}. Sheets that aren't staff sheets are ignored.</p>
+    <div className="space-y-3">
+      <nav aria-label="Jump to a step" className="im-reveal flex flex-wrap items-center gap-2 rounded-2xl border border-mist-200 bg-surface p-2 text-xs font-semibold">
+        {JUMPS.map(([id, label], i) => (
+          <a key={id} href={`#${id}`} className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-ink-700 transition hover:bg-mist-50 ${ring}`}>
+            <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${i === 1 && preview.unresolved > 0 ? "bg-amber-500 text-white" : "bg-navy-800 text-white"}`}>{i + 1}</span>{label}
+            {i === 1 && preview.unresolved > 0 && <span className="rounded-full bg-amber-50 px-1.5 text-amber-800">{preview.unresolved} to decide</span>}
+          </a>
+        ))}
+      </nav>
+
+      <section id="imp-1" className={`${card} scroll-mt-4`}>
+        <SectionTitle n={1} title="Which sheet is which branch or team?" hint={`Workbook ${preview.original_name} · year ${preview.year}. Sheets that aren't staff sheets are ignored.`} />
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
             <caption className="sr-only">Sheets in the workbook and what each will be imported as</caption>
-            <thead><tr className="text-xs text-ink-500"><th scope="col" className="py-2 pr-3">Sheet</th><th scope="col" className="py-2 pr-3">Rows</th><th scope="col" className="py-2 pr-3">Import as</th><th scope="col" className="py-2">Job role for new people</th></tr></thead>
+            <thead><tr className="text-[11px] font-semibold uppercase tracking-wide text-ink-500"><th scope="col" className="py-2 pr-3">Sheet</th><th scope="col" className="py-2 pr-3">Rows</th><th scope="col" className="py-2 pr-3">Import as</th><th scope="col" className="py-2">Job role for new people</th></tr></thead>
             <tbody>
               {preview.sheets.filter((s) => s.kind === "staff" && s.mapping).map((s) => {
                 const m = s.mapping!;
                 const value = m.action === "use" && m.unit_id ? `unit:${m.unit_id}` : m.action;
                 return (
-                  <tr key={s.name} className="border-t border-mist-200 align-top text-ink-700">
-                    <td className="py-2 pr-3 font-medium">{s.name}{s.hidden && <span className="ml-1 rounded bg-mist-100 px-1.5 py-0.5 text-[10px] font-semibold">hidden in Excel</span>}</td>
-                    <td className="py-2 pr-3 tabular-nums">{s.rows}</td>
-                    <td className="py-2 pr-3">
+                  <tr key={s.name} className="border-t border-mist-200 align-top text-ink-700 transition-colors hover:bg-mist-50">
+                    <td className="py-2.5 pr-3 font-medium text-ink-900"><span className="inline-flex items-center gap-2"><FileSpreadsheet size={15} className="text-ink-500" aria-hidden="true" />{s.name}</span>{s.hidden && <span className="ml-1 rounded bg-mist-100 px-1.5 py-0.5 text-[10px] font-semibold">hidden in Excel</span>}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">{s.rows}</td>
+                    <td className="py-2.5 pr-3">
                       <select aria-label={`What sheet ${s.name} is`} className={`${input} w-full min-w-[200px]`} value={value} onChange={(e) => {
                         const v = e.target.value;
                         if (v.startsWith("unit:")) void save({ sheets: { [s.name]: { action: "use", unit_id: v.slice(5) } } });
@@ -208,7 +261,7 @@ function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPr
                       </select>
                       {m.reason && <span className="mt-1 block text-xs text-ink-500">{m.reason}</span>}
                     </td>
-                    <td className="py-2">
+                    <td className="py-2.5">
                       <select aria-label={`Job role for new people on ${s.name}`} className={`${input} w-full`} value={m.role_key ?? ""} onChange={(e) => void save({ sheets: { [s.name]: { action: m.action, unit_id: m.unit_id, new_unit: m.new_unit, role_key: e.target.value || null } } })}>
                         <option value="">Default ({preview.options.default_role_key})</option>
                         {roles.filter((r) => r.is_active).map((r) => <option key={r.id} value={r.key}>{r.name}</option>)}
@@ -222,35 +275,37 @@ function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPr
         </div>
       </section>
 
-      <section className={card}>
-        <h2 className="mb-1 font-display text-sm font-bold" style={heading}>2. Who is who?</h2>
-        <p className="mb-3 text-xs text-ink-500">{preview.names.length} names found. Exact matches are made for you; names that could be two people need your decision before anything can be imported.</p>
+      <section id="imp-2" className={`${card} scroll-mt-4`}>
+        <SectionTitle n={2} title="Who is who?" hint={`${preview.names.length} names found. Exact matches are made for you; names that could be two people need your decision before anything can be imported.`} />
         {decideable.length > 0 && (
-          <div className="mb-4 rounded-lg border border-amber-300 p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-amber-700"><AlertTriangle size={14} /> {decideable.length} need a decision</p>
-            <table className="w-full text-left text-sm"><caption className="sr-only">Names that need a decision</caption><tbody>{decideable.map((n) => <NameRow key={n.key} n={n} onDecide={(k, d) => void save({ staff: { [k]: d } })} />)}</tbody></table>
+          <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50/50 p-3">
+            <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-amber-800"><AlertTriangle size={14} aria-hidden="true" /> {decideable.length} need a decision</p>
+            <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">Names that need a decision</caption><tbody>{decideable.map((n) => <NameRow key={n.key} n={n} onDecide={(k, d) => void save({ staff: { [k]: d } })} />)}</tbody></table></div>
           </div>
         )}
-        <table className="w-full text-left text-sm"><caption className="sr-only">Other names and how they will be handled</caption><tbody>{shown.map((n) => <NameRow key={n.key} n={n} onDecide={(k, d) => void save({ staff: { [k]: d } })} />)}</tbody></table>
-        {others.length > 15 && <button type="button" className={`${btn} mt-3`} onClick={() => setShowAll((v) => !v)}>{showAll ? "Show fewer" : `Show all ${others.length}`}</button>}
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">Other names and how they will be handled</caption><tbody>{shown.map((n) => <NameRow key={n.key} n={n} onDecide={(k, d) => void save({ staff: { [k]: d } })} />)}</tbody></table></div>
+        {others.length > 15 && <button type="button" className={`${btn} mt-3`} aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>{showAll ? "Show fewer" : `Show all ${others.length}`}</button>}
       </section>
 
-      <section className={card}>
-        <h2 className="mb-3 font-display text-sm font-bold" style={heading}>3. What to import</h2>
+      <section id="imp-3" className={`${card} scroll-mt-4`}>
+        <SectionTitle n={3} title="What to import" hint="Tick what should be brought in. Anything you leave unticked stays as it is in the system." />
         <div className="grid gap-2 sm:grid-cols-2">
-          {OPTION_LABELS.map(([k, label]) => (
-            <label key={k} className="flex items-start gap-2 text-sm text-ink-700">
-              <input type="checkbox" className="mt-1" checked={preview.options[k] as boolean} onChange={(e) => void save({ options: { [k]: e.target.checked } })} /> {label}
-            </label>
-          ))}
+          {OPTION_LABELS.map(([k, label]) => {
+            const on = preview.options[k] as boolean;
+            return (
+              <label key={k} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-sm text-ink-700 transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ember-500 ${on ? "border-navy-700 bg-mist-50" : "border-mist-200 hover:bg-mist-50"}`}>
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-navy-800" checked={on} onChange={(e) => void save({ options: { [k]: e.target.checked } })} /> {label}
+              </label>
+            );
+          })}
         </div>
-        <fieldset className="mt-4">
-          <legend className="mb-1 text-xs font-semibold text-ink-500">Leave these months out (use this if a column looks wrong in the checks below)</legend>
+        <fieldset className="mt-5">
+          <legend className="mb-2 text-xs font-semibold text-ink-500">Leave these months out (use this if a column looks wrong in the checks below)</legend>
           <div className="flex flex-wrap gap-2">
             {months.map((m) => {
               const on = preview.options.exclude_months.includes(m);
               return (
-                <label key={m} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold ${on ? "border-red-300 bg-red-50 text-red-700" : "border-mist-200 text-ink-700"}`}>
+                <label key={m} className={`cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ember-500 ${on ? "border-red-300 bg-red-50 text-red-700" : "border-mist-200 text-ink-700 hover:bg-mist-50"}`}>
                   <input type="checkbox" className="sr-only" checked={on} onChange={() => void save({ options: { exclude_months: on ? preview.options.exclude_months.filter((x) => x !== m) : [...preview.options.exclude_months, m] } })} />
                   {monthName(m)}{on ? " (excluded)" : ""}
                 </label>
@@ -260,26 +315,26 @@ function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPr
         </fieldset>
       </section>
 
-      <section className={card}>
-        <h2 className="mb-1 font-display text-sm font-bold" style={heading}>4. Checks on the workbook</h2>
-        <h3 className="mb-2 mt-3 text-xs font-bold uppercase tracking-wide text-ink-500">Data-quality problems</h3>
+      <section id="imp-4" className={`${card} scroll-mt-4`}>
+        <SectionTitle n={4} title="Checks on the workbook" hint="Read-only. These never change anything; they help you decide which months to trust." />
+        <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-ink-500">Data-quality problems</h3>
         <Issues issues={preview.issues} counts={preview.issue_counts} dropped={preview.issues_dropped} />
-        <h3 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-ink-500">Branch totals vs the COMPANY sheet</h3>
+        <h3 className="mb-2 mt-6 text-xs font-bold uppercase tracking-wide text-ink-500">Branch totals vs the COMPANY sheet</h3>
         {preview.reconciliation.company_total_difference_count === 0 ? (
-          <p className="text-sm text-green-700">Every branch total agrees with the COMPANY sheet.</p>
+          <p className="flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 size={16} aria-hidden="true" /> Every branch total agrees with the COMPANY sheet.</p>
         ) : (
           <>
             <p className="mb-2 text-xs text-ink-500">{preview.reconciliation.company_total_difference_count} branch-month(s) disagree ({mismatches.length} by more than KES 1,000). Nothing is changed because of this; use it to decide which months to trust.</p>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-mist-200">
               <table className="w-full min-w-[560px] text-left text-xs">
                 <caption className="sr-only">Branch totals that disagree with the COMPANY sheet</caption>
-                <thead><tr className="text-ink-500"><th scope="col" className="py-1 pr-3">Branch</th><th scope="col" className="py-1 pr-3">Month</th><th scope="col" className="py-1 pr-3 text-right">COMPANY sheet</th><th scope="col" className="py-1 pr-3 text-right">Branch sheet adds up to</th><th scope="col" className="py-1 text-right">Difference</th></tr></thead>
+                <thead><tr className="bg-mist-50 text-[11px] uppercase tracking-wide text-ink-500"><th scope="col" className="px-3 py-2">Branch</th><th scope="col" className="px-3 py-2">Month</th><th scope="col" className="px-3 py-2 text-right">COMPANY sheet</th><th scope="col" className="px-3 py-2 text-right">Branch sheet adds up to</th><th scope="col" className="px-3 py-2 text-right">Difference</th></tr></thead>
                 <tbody>
                   {preview.reconciliation.company_total_differences.slice(0, 60).map((d, i) => (
-                    <tr key={i} className="border-t border-mist-200 text-ink-700">
-                      <td className="py-1 pr-3">{d.branch}</td><td className="py-1 pr-3">{monthName(d.month)}</td>
-                      <td className="py-1 pr-3 text-right tabular-nums">{kes(d.company_total)}</td><td className="py-1 pr-3 text-right tabular-nums">{kes(d.branch_sheet_total)}</td>
-                      <td className={`py-1 text-right tabular-nums ${d.status === "mismatch" ? "font-semibold text-red-600" : ""}`}>{d.difference > 0 ? "+" : ""}{kes(d.difference)}</td>
+                    <tr key={i} className="border-t border-mist-200 text-ink-700 transition-colors hover:bg-mist-50">
+                      <td className="px-3 py-1.5 font-medium text-ink-900">{d.branch}</td><td className="px-3 py-1.5">{monthName(d.month)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{kes(d.company_total)}</td><td className="px-3 py-1.5 text-right tabular-nums">{kes(d.branch_sheet_total)}</td>
+                      <td className={`px-3 py-1.5 text-right tabular-nums ${d.status === "mismatch" ? "font-semibold text-red-600" : ""}`}>{d.difference > 0 ? "+" : ""}{kes(d.difference)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -291,22 +346,26 @@ function Review({ preview, units, roles, onChange, onDone }: { preview: ImportPr
         <p className="mt-4 text-xs text-ink-500">{preview.reconciliation.band_difference_count} branch-month(s) have hand-counted staff bands (JAN-OCT sheets) that differ from counts recomputed from amount and target. {preview.reconciliation.note}</p>
       </section>
 
-      <section className={card}>
-        <h2 className="mb-3 font-display text-sm font-bold" style={heading}>5. Check, then import</h2>
-        {error && <p role="alert" className="mb-3 flex items-start gap-1.5 text-sm text-red-600"><AlertCircle size={14} className="mt-0.5 shrink-0" /> {error}</p>}
+      <section id="imp-5" className={`${card} scroll-mt-4`}>
+        <SectionTitle n={5} title="Check, then import" hint="A dry run shows exactly what would change, and writes nothing. You confirm before anything is saved." />
+        {error && <p role="alert" className="im-reveal mb-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} disabled={busy || preview.unresolved > 0} onClick={() => void run("dry")}>Dry run (writes nothing)</button>
-          {preview.unresolved > 0 && <span className="text-xs text-amber-700">Decide the {preview.unresolved} name(s) above first.</span>}
+          <button type="button" className={btn} disabled={busy || preview.unresolved > 0} onClick={() => void run("dry")}>
+            {busy && !dry ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <FlaskConical size={15} aria-hidden="true" />} Dry run (writes nothing)
+          </button>
+          {preview.unresolved > 0 && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Decide the {preview.unresolved} name(s) above first.</span>}
         </div>
         {dry && (
-          <div className="mt-4" role="status">
-            <p className="mb-2 text-sm font-semibold text-ink-700">If you import now:</p>
+          <div className="im-reveal mt-5 rounded-xl border border-mist-200 bg-mist-50/60 p-4" role="status">
+            <p className="mb-3 text-sm font-semibold text-ink-900">If you import now:</p>
             <CountTable counts={dry.counts} />
-            <label className="mt-4 flex items-start gap-2 text-sm text-ink-700">
-              <input type="checkbox" className="mt-1" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-ink-900 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ember-500">
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-navy-800" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
               I've checked the numbers above. Import them (all or nothing). I can undo this run afterwards.
             </label>
-            <button type="button" className={`${primary} mt-3`} disabled={busy || !confirm} onClick={() => void run("commit")}>Import now</button>
+            <button type="button" className={`${primary} mt-3`} disabled={busy || !confirm} onClick={() => void run("commit")}>
+              {busy ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : <ShieldCheck size={15} aria-hidden="true" />} Import now
+            </button>
           </div>
         )}
         {!preview.is_hr && <p className="mt-4 text-xs text-ink-500">Only HR and administrators can import PIP and warning notes.</p>}
@@ -319,16 +378,26 @@ function CountTable({ counts }: { counts: Record<string, number> }) {
   const rows = COUNT_LABELS.filter(([k]) => (counts[k] ?? 0) > 0);
   if (rows.length === 0) return <p className="text-sm text-ink-500">Nothing would change.</p>;
   return (
-    <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+    <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {rows.map(([k, label]) => (
-        <div key={k} className="flex justify-between border-b border-mist-100 py-1"><dt className="text-ink-600">{label}</dt><dd className="font-semibold tabular-nums text-ink-900">{counts[k].toLocaleString("en-KE")}</dd></div>
+        <div key={k} className="flex flex-col rounded-xl border border-mist-200 bg-surface px-3 py-2.5">
+          <dd className="order-first text-xl font-bold tabular-nums text-ink-900">{counts[k].toLocaleString("en-KE")}</dd>
+          <dt className="text-xs text-ink-500">{label}</dt>
+        </div>
       ))}
     </dl>
   );
 }
 
+const RUN_STATUS: Record<string, string> = {
+  committed: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  previewed: "border-amber-200 bg-amber-50 text-amber-800",
+};
+
 function PastRuns({ items, onChanged }: { items: ImportListItem[]; onChanged: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState<ImportListItem | null>(null);
+  const closeUndo = useCallback(() => setUndoing(null), []);
   async function act(fn: () => Promise<unknown>, id: string, ok: string) {
     setBusy(id);
     try {
@@ -343,13 +412,20 @@ function PastRuns({ items, onChanged }: { items: ImportListItem[]; onChanged: ()
   }
   if (items.length === 0) return null;
   return (
-    <section className={card}>
-      <h2 className="mb-3 font-display text-sm font-bold" style={heading}>Past imports</h2>
+    <section className={card} aria-label="Past imports">
+      <SectionTitle title="Past imports" hint="Every workbook that has been read in, newest first." />
       <ul className="space-y-2 text-sm">
         {items.map((i) => (
-          <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-mist-200 pt-2 text-ink-700">
-            <span><span className="font-medium">{i.original_name}</span> · {i.status} · {new Date(i.created_at).toLocaleString("en-KE")} · by {i.created_by}{i.counts?.entries_created ? ` · ${i.counts.entries_created} figures` : ""}</span>
-            {i.status === "committed" && <button type="button" className={btn} disabled={busy === i.id} onClick={() => { if (window.confirm("Undo this import? Records changed since it ran are left alone.")) void act(() => undoImport(i.id), i.id, "Import undone."); }}>Undo</button>}
+          <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-mist-200 p-3 text-ink-700 transition-colors hover:bg-mist-50">
+            <span className="flex items-start gap-3">
+              <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-mist-100 text-ink-700"><FileSpreadsheet size={17} /></span>
+              <span>
+                <span className="font-semibold text-ink-900">{i.original_name}</span>{" "}
+                <span className={`ml-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${RUN_STATUS[i.status] ?? "border-mist-200 bg-mist-50 text-ink-500"}`}>{i.status}</span>
+                <span className="block text-xs text-ink-500">{new Date(i.created_at).toLocaleString("en-KE")} · by {i.created_by}{i.counts?.entries_created ? ` · ${i.counts.entries_created} figures` : ""}</span>
+              </span>
+            </span>
+            {i.status === "committed" && <button type="button" className={btn} disabled={busy === i.id} onClick={() => setUndoing(i)}><RotateCcw size={14} aria-hidden="true" /> Undo</button>}
             {i.status === "previewed" && (
               <span className="flex gap-2">
                 <button type="button" className={btn} disabled={busy === i.id} onClick={() => onChanged()}>Resume</button>
@@ -359,11 +435,34 @@ function PastRuns({ items, onChanged }: { items: ImportListItem[]; onChanged: ()
           </li>
         ))}
       </ul>
+      {undoing && (
+        <ConfirmDialog title="Undo this import?" confirmLabel="Undo import" danger busy={busy === undoing.id}
+          onConfirm={() => { const u = undoing; void act(() => undoImport(u.id), u.id, "Import undone.").then(() => setUndoing(null)); }}
+          onCancel={closeUndo}>
+          <p><strong>{undoing.original_name}</strong> ({new Date(undoing.created_at).toLocaleString("en-KE")}) will be reversed.</p>
+          <p className="text-ink-500">Records changed since it ran are left alone.</p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }
 
 type Boot = { past: ImportListItem[]; units: PerformanceUnit[]; roles: PerformanceRole[]; versions: ImportVersionRow[] | undefined };
+
+function Header() {
+  return (
+    <div>
+      <Link to="/admin/performance" className={`mb-3 inline-flex text-xs font-semibold text-ink-500 hover:text-ink-900 ${ring}`}>← Staff Performance</Link>
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ember-100 text-ember-600"><FileSpreadsheet size={20} /></span>
+        <div>
+          <h1 className="font-display text-xl font-bold" style={heading}>Import from Excel</h1>
+          <p className="max-w-3xl text-sm text-ink-500">Bring in the monthly sales workbook: people, targets, figures and notes. You review everything and run a dry run first; nothing is written until you confirm, and a run can be undone.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 /** Fetches past imports, branches/teams, roles and saved versions together and shows the page only when all have arrived. */
 export default function AdminPerformanceImport() {
@@ -386,17 +485,26 @@ export default function AdminPerformanceImport() {
   }, []);
   if (!boot) {
     return (
-      <div className="space-y-6">
-        <div>
-          <Link to="/admin/performance" className="mb-2 inline-block text-xs font-semibold text-ink-500">← Staff Performance</Link>
-          <h1 className="font-display text-lg font-bold" style={heading}>Import from Excel</h1>
+      <div className="space-y-3">
+        <style>{MOTION_CSS}</style>
+        <Header />
+        <div role="status" aria-label="Loading" className="space-y-2">
+          <div className="h-44 animate-pulse rounded-2xl border border-mist-200 bg-surface" />
+          <div className="h-32 animate-pulse rounded-2xl border border-mist-200 bg-surface" />
+          <div className="h-32 animate-pulse rounded-2xl border border-mist-200 bg-surface" />
         </div>
-        <p role="status" className="text-sm text-ink-500">Loading…</p>
       </div>
     );
   }
   return <ImportPage boot={boot} />;
 }
+
+const FLOW = [
+  ["Upload", "Choose the monthly workbook."],
+  ["Review", "Match sheets and people, pick what to bring in."],
+  ["Dry run", "See what would change. Nothing is written."],
+  ["Import", "Confirm once. It can be undone."],
+] as const;
 
 function ImportPage({ boot }: { boot: Boot }) {
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -407,6 +515,7 @@ function ImportPage({ boot }: { boot: Boot }) {
   const [year, setYear] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
 
   const refresh = useCallback(() => {
     listImports().then((r) => setPast(r.items)).catch(() => undefined);
@@ -442,30 +551,54 @@ function ImportPage({ boot }: { boot: Boot }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link to="/admin/performance" className="mb-2 inline-block text-xs font-semibold text-ink-500">← Staff Performance</Link>
-        <h1 className="font-display text-lg font-bold" style={heading}>Import from Excel</h1>
-        <p className="text-sm text-ink-500">Bring in the monthly sales workbook: people, targets, figures and notes. You review everything and run a dry run first; nothing is written until you confirm, and a run can be undone.</p>
-      </div>
+    <div className="space-y-3">
+      <style>{MOTION_CSS}</style>
+      <Header />
       {!preview && (
-        <section className={card}>
-          <h2 className="mb-3 font-display text-sm font-bold" style={heading}>Upload the workbook</h2>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="text-xs text-ink-500">Workbook (.xlsx)
-              <input type="file" accept=".xlsx" disabled={busy} className={`${input} mt-1 block`} onChange={(e) => void onFile(e.target.files?.[0])} />
-            </label>
-            <label className="text-xs text-ink-500">Year (only if it can't be read from the file)
-              <input type="number" min={2000} max={2100} className={`${input} mt-1 block w-28`} value={year} onChange={(e) => setYear(e.target.value)} placeholder="e.g. 2026" />
-            </label>
-            <button type="button" className={`${btn} flex items-center gap-1.5`} onClick={() => void downloadImportTemplate().catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't download."))}>
-              <Download size={14} /> Clean template
-            </button>
-            {past.some((p) => p.status === "previewed") && <button type="button" className={btn} onClick={() => void resume()}><Upload size={14} className="mr-1 inline" /> Resume last preview</button>}
-          </div>
-          {busy && <p role="status" className="mt-3 text-sm text-ink-500">Reading the workbook…</p>}
-          {error && <p role="alert" className="mt-3 flex items-start gap-1.5 text-sm text-red-600"><AlertCircle size={14} className="mt-0.5 shrink-0" /> {error}</p>}
-        </section>
+        <>
+          <ol aria-label="How an import works" className="im-rise grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {FLOW.map(([t, d], i) => (
+              <li key={t} className="flex items-start gap-3 rounded-2xl border border-mist-200 bg-surface p-4 shadow-sm">
+                <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${i === 0 ? "bg-ember-500 text-white" : "bg-mist-100 text-ink-700"}`}>{i + 1}</span>
+                <span><b className="block text-sm text-ink-900">{t}</b><span className="text-xs text-ink-500">{d}</span></span>
+              </li>
+            ))}
+          </ol>
+          <section className={card} aria-label="Upload the workbook">
+            <SectionTitle title="Upload the workbook" hint="An .xlsx file. Nothing is saved until you have reviewed it and confirmed." />
+            <div className="flex flex-wrap items-stretch gap-2">
+              <label
+                className={`flex min-h-[8rem] min-w-[18rem] flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center text-sm text-ink-700 transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ember-500 ${over ? "border-ember-500 bg-ember-100/40" : "border-mist-200 bg-mist-50 hover:border-ember-500"} ${busy ? "pointer-events-none opacity-60" : ""}`}
+                onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setOver(false);
+                  const f = e.dataTransfer.files?.[0];
+                  if (f && !/\.xlsx$/i.test(f.name)) { setError("Please choose an .xlsx workbook."); return; }
+                  void onFile(f);
+                }}
+              >
+                <span aria-hidden="true" className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ember-600 shadow-sm">{busy ? <Loader2 size={20} className="animate-spin" /> : <Upload size={20} />}</span>
+                <span><b className="text-ink-900">Workbook (.xlsx)</b><span className="block text-xs text-ink-500">Choose a file, or drop it here</span></span>
+                <input type="file" accept=".xlsx" disabled={busy} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onFile(f); }} />
+              </label>
+              <div className="flex flex-col justify-between gap-3">
+                <label className="text-xs font-semibold text-ink-700">Year <span className="font-normal text-ink-500">(only if it can't be read from the file)</span>
+                  <input type="number" min={2000} max={2100} className={`${input} mt-1 block w-32 font-normal`} value={year} onChange={(e) => setYear(e.target.value)} placeholder="e.g. 2026" />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className={btn} onClick={() => void downloadImportTemplate().catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Couldn't download."))}>
+                    <Download size={14} aria-hidden="true" /> Clean template
+                  </button>
+                  {past.some((p) => p.status === "previewed") && <button type="button" className={btn} onClick={() => void resume()}><Upload size={14} aria-hidden="true" /> Resume last preview</button>}
+                </div>
+              </div>
+            </div>
+            {busy && <p role="status" className="mt-3 flex items-center gap-2 text-sm text-ink-500"><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Reading the workbook…</p>}
+            {error && <p role="alert" className="im-reveal mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> {error}</p>}
+          </section>
+        </>
       )}
       {preview && <Review preview={preview} units={units} roles={roles} onChange={setPreview} onDone={() => { refresh(); }} />}
       {preview && <button type="button" className={btn} onClick={() => { setPreview(null); refresh(); }}>Start over</button>}

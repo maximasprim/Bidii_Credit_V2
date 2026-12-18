@@ -230,7 +230,7 @@ export default function AdminNews() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <div className="rounded-2xl border border-mist-200 bg-surface p-5">
         <h2 className="mb-4 font-display text-sm font-bold" style={{ color: "var(--color-ink-900)" }}>
           Add a new article

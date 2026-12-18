@@ -166,7 +166,7 @@ export default function AdminBranches() {
   if (loading) return <p className="text-sm text-ink-500">Loading branches…</p>;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       <div>
         <h1 className="font-display text-lg font-bold" style={{ color: "var(--color-ink-900)" }}>
           Branches

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle, BellRing, CheckCircle2, Info, Loader2, Lock, LockOpen, Mail, MessageSquare, ShieldCheck, Trash2, UserX } from "lucide-react";
 import {
   anonymiseLeaver, getDeliveryReport, getLocks, getNoticeOutstanding, getRetentionCandidates, lockPeriod, reopenPeriod,
@@ -236,6 +236,7 @@ function Notice() {
   const [d, setD] = useState<{ version: string; items: { profile_id: string; name: string }[] } | null>(null);
   const [state, setState] = useState<"loading" | "ok" | "failed">("loading");
   const [all, setAll] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     getNoticeOutstanding().then((r) => { setD(r); setState("ok"); }).catch(() => setState("failed"));
   }, []);
@@ -251,7 +252,12 @@ function Notice() {
       ) : (
         <>
           <p className="mb-3 text-sm text-ink-700"><b className="text-2xl tabular-nums text-ink-900">{d.items.length}</b> not yet acknowledged:</p>
-          <ul className="flex flex-wrap gap-2">
+          {/* A long list scrolls inside a fixed-height box, so "Show all" never makes the card taller or pushes its neighbour. */}
+          <ul
+            ref={listRef}
+            className={`flex flex-wrap content-start gap-2 ${d.items.length > LIMIT ? "h-52 overflow-y-auto pr-1" : ""}`}
+            {...(d.items.length > LIMIT ? { tabIndex: 0, "aria-label": "People who have not acknowledged the notice" } : {})}
+          >
             {names.map((i) => (
               <li key={i.profile_id} className="gv-reveal inline-flex items-center gap-2 rounded-full border border-mist-200 bg-mist-50 py-1 pl-1 pr-3 text-xs text-ink-900">
                 <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-navy-800 text-[10px] font-bold text-white">{initials(i.name)}</span>{i.name}
@@ -259,7 +265,7 @@ function Notice() {
             ))}
           </ul>
           {d.items.length > LIMIT && (
-            <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className={`mt-3 text-xs font-semibold text-ink-700 underline ${ring}`}>{all ? "Show fewer" : `Show all ${d.items.length}`}</button>
+            <button type="button" onClick={() => { setAll((v) => !v); listRef.current?.scrollTo({ top: 0 }); }} aria-expanded={all} className={`mt-3 text-xs font-semibold text-ink-700 underline ${ring}`}>{all ? "Show fewer" : `Show all ${d.items.length}`}</button>
           )}
         </>
       )}

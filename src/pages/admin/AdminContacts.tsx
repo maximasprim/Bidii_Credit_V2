@@ -249,7 +249,7 @@ export default function AdminContacts() {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-2 flex flex-wrap items-center gap-3">
         <select
           value={subject}
           onChange={(e) => {

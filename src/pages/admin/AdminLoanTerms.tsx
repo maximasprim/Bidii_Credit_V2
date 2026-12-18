@@ -252,7 +252,7 @@ export default function AdminLoanTerms() {
   if (loading) return <p className="text-sm text-ink-500">Loading loan terms…</p>;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       {error && (
         <div className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
           <AlertCircle size={16} />

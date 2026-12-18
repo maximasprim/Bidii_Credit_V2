@@ -321,7 +321,7 @@ export default function AdminATS() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-xl font-bold" style={{ color: "var(--color-ink-900)" }}>
             Candidate Screening
@@ -392,7 +392,7 @@ export default function AdminATS() {
       </div>
 
       {stats && (
-        <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
           <StatCard label="Applications" value={stats.total_applications} />
           <StatCard label="Screened" value={stats.total_screened} />
           <StatCard label="Recommended" value={stats.recommended_count} accent="#16A34A" />
@@ -401,7 +401,7 @@ export default function AdminATS() {
         </div>
       )}
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-1">
         <div className="relative">
           <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
           <input
