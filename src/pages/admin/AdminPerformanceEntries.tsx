@@ -181,7 +181,7 @@ function EntriesPage({ boot }: { boot: Boot }) {
             <input type="month" className={`${input} mt-1 block`} value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} />
           </label>
         </div>
-        {profileId ? <EntryCard profileId={profileId} ym={ym} /> : <p className="text-sm text-ink-500">Choose a person to see and enter their figures.</p>}
+        {profileId ? <EntryCard profileId={profileId} ym={ym} explainEmpty /> : <p className="text-sm text-ink-500">Choose a person to see and enter their figures.</p>}
       </section>
     </div>
   );

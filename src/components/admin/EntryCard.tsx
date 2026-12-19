@@ -17,7 +17,7 @@ const fmt = (n: number | null, unit: string) =>
   n === null ? "-" : `${n.toLocaleString("en-KE", { maximumFractionDigits: 2 })}${unit === "percent" ? "%" : ""}`;
 
 /** `ym` is "YYYY-MM". Entering figures for a month, with the target and (verified-only) achievement beside each. */
-export default function EntryCard({ profileId, ym, title, initial }: { profileId: string; ym: string; title?: string; initial?: EntryMonth | null }) {
+export default function EntryCard({ profileId, ym, title, initial, explainEmpty = false }: { profileId: string; ym: string; title?: string; initial?: EntryMonth | null; explainEmpty?: boolean }) {
   const [data, setData] = useState<EntryMonth | null>(initial ?? null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [tick, setTick] = useState(0);
@@ -47,7 +47,14 @@ export default function EntryCard({ profileId, ym, title, initial }: { profileId
   }, [profileId, ym, tick]);
 
   if (!data) return msg ? <p role="alert" className="text-sm text-red-600">{msg.text}</p> : <p className="text-sm text-ink-500">Loading…</p>;
-  if (data.rows.length === 0) return null; // this job role has no monthly figures to enter
+  if (data.rows.length === 0) {
+    // this job role has no monthly figures to enter; pages that pick a person say so instead of showing nothing
+    return explainEmpty ? (
+      <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+        This person has no monthly figures to enter. Their job role either isn't set, has no job description saved yet, or its current version has no figures marked as entered monthly. HR can fix this under Staff Performance, in the job role's figures.
+      </p>
+    ) : null;
+  }
 
   const windowClosed = data.window.state === "closed" && !canOverrideWindow;
   const locked = (r: EntryRow) => r.status === "submitted" || r.status === "verified" || r.status === "locked";

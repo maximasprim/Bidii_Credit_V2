@@ -119,7 +119,14 @@ export default function AdminPerformanceLevels() {
     try {
       const body = { label: draft.label.trim(), rank, default_targets: targets, note: draft.note.trim() || null };
       const r = draft.id ? await updateLevel(draft.id, body) : await createLevel(activeRole, body);
-      setNotice({ ok: true, text: r.message });
+      const staffOn = draft.id ? levels.find((l) => l.id === draft.id)?.staff_count ?? 0 : 0;
+      const defaultsChanged = !!draft.id && JSON.stringify(levels.find((l) => l.id === draft.id)?.default_targets ?? {}) !== JSON.stringify(targets);
+      setNotice({
+        ok: true,
+        text: r.message + (defaultsChanged && staffOn > 0
+          ? ` The ${staffOn} ${staffOn === 1 ? "person" : "people"} on this level keep their current targets. New staff and people moved to this level get the new defaults automatically; to update the others, use Targets, Apply level defaults.`
+          : ""),
+      });
       setDraft(null);
       setTick((t) => t + 1);
     } catch (e) {

@@ -54,6 +54,32 @@ export default function TrainingPreview({ id, title, fileName, onClose, onDownlo
     };
   }, [id, kind]);
 
+  // Word pages have a fixed paper width, wider than a phone. On a narrow screen shrink the pages to fit instead of
+  // letting them run off the edge; a screen wider than the page is left exactly as it was (it is never enlarged).
+  useEffect(() => {
+    if (shown?.type !== "docx") return;
+    const el = host.current;
+    if (!el) return;
+    const fit = () => {
+      const wrapper = el.querySelector<HTMLElement>(".training-docx-wrapper");
+      if (!wrapper) return;
+      wrapper.style.zoom = "";
+      if (!window.matchMedia("(max-width: 1023px)").matches) return; // laptops and desktops keep the preview exactly as it was
+      const cs = getComputedStyle(el);
+      const room = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      // measure the pages themselves: content that is centred and too wide overflows to the LEFT, which scrollWidth never counts
+      const wcs = getComputedStyle(wrapper);
+      let widest = 0;
+      wrapper.querySelectorAll<HTMLElement>("section").forEach((pg) => { widest = Math.max(widest, pg.offsetWidth, pg.scrollWidth); });
+      const need = Math.max(wrapper.scrollWidth, widest + parseFloat(wcs.paddingLeft) + parseFloat(wcs.paddingRight));
+      if (need > room && room > 0) wrapper.style.zoom = String(room / need);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shown]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -74,7 +100,7 @@ export default function TrainingPreview({ id, title, fileName, onClose, onDownlo
           {shown === null && <p role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-ink-500"><Loader2 size={15} className="animate-spin" /> Loading the preview...</p>}
           {shown?.type === "pdf" && <iframe src={shown.url} title={title} className="h-full w-full border-0 bg-white" />}
           {shown?.type === "image" && <img src={shown.url} alt={title} className="mx-auto max-h-full max-w-full object-contain p-3" />}
-          {kind === "docx" && <div ref={host} className={shown?.type === "docx" ? "p-2 sm:p-4" : "hidden"} />}
+          {kind === "docx" && <div ref={host} className={shown?.type === "docx" ? "p-2 max-sm:overflow-x-hidden sm:p-4" : "hidden"} />}
           {shown?.type === "none" && <p className="p-10 text-center text-sm text-ink-700">This kind of file can't be shown in the page. Use the download button above to open it.</p>}
           {shown?.type === "error" && <p className="p-10 text-center text-sm text-ink-700">Couldn't show this file. Use the download button above instead.</p>}
         </div>
