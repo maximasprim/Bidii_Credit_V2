@@ -352,9 +352,9 @@ function MyPerformancePage({ boot }: { boot: Boot }) {
       </Rise>
 
       {p && <PeriodBar period={period} onChange={setPeriod} label={shown ? periodLabel(shown) : null} loading={loading} />}
-      {p && period !== "ytd" && (
+      {/* {p && period !== "ytd" && (
         <p className="-mt-3 text-xs text-ink-500">Everything below follows the period you picked, including the warning and celebration indicators. The outlook and access log are not period based and stay as they are.</p>
-      )}
+      )} */}
 
       {p && shown && <StandingAmbience category={cat} score={score} effects={data.standing_effects !== false} />}
 
