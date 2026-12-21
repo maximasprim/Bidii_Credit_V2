@@ -14,6 +14,8 @@ export type PerformanceConfig = {
   sales_entry_window_days: number;
   ramp_up_months: number;
   show_peer_rankings: boolean;
+  /** Animated warning / celebration visuals on My Performance. Only HR / admin can change it. */
+  standing_effects?: boolean;
   /** Job-role ids allowed to see the leaderboard when peer rankings are on; empty = every job role. */
   leaderboard_roles?: string[];
   rating_authority: "manager" | "average";
@@ -101,6 +103,8 @@ export type MyPerformance = {
   team_size: number;
   sees_everyone: boolean;
   read_only: boolean;
+  /** Set by HR / admin; staff cannot switch the visuals off themselves. */
+  standing_effects?: boolean;
 };
 
 export type RatingScale = {

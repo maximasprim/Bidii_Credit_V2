@@ -44,8 +44,9 @@ const MEDAL = ["#F59E0B", "#9CA3AF", "#B45309"]; // 1st, 2nd, 3rd place
  * Staff leaderboard on My Performance. The server decides who may see it: it answers `enabled: false` (and this section draws
  * nothing) unless the "let staff see how they rank" setting is on. Everything shown here comes from that one response.
  */
-export default function Leaderboard() {
-  const [period, setPeriod] = useState("ytd");
+export default function Leaderboard({ period: fixedPeriod }: { period?: string } = {}) {
+  const [ownPeriod, setPeriod] = useState("ytd");
+  const period = fixedPeriod ?? ownPeriod; // On My Performance the page's period control decides; used on its own, the section keeps its own control.
   const [level, setLevel] = useState<LevelKey | undefined>(undefined); // undefined = the server picks the narrowest level with enough people
   const [role, setRole] = useState<string | undefined>(undefined); // undefined = the server's default (my own job role)
   const [unit, setUnit] = useState("");
@@ -108,7 +109,7 @@ export default function Leaderboard() {
           </h2>
           <p className="text-xs text-ink-500">Ranked by overall score for {d.period.label}. Only verified figures count.</p>
         </div>
-        <PeriodSelector id="lb-period" value={period} onChange={setPeriod} />
+        {fixedPeriod === undefined && <PeriodSelector id="lb-period" value={period} onChange={setPeriod} />}
       </div>
 
       <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">

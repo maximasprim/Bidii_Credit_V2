@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, BookOpen, ClipboardCheck, Download, ExternalLink, Eye, FileText, Film, Link2, Loader2, Pencil, Plus, Search, Trash2, Users, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, BookOpen, ClipboardCheck, Download, ExternalLink, Eye, FileText, Film, Link2, Loader2, Pencil, Plus, Search, Trash2, UploadCloud, Users, X } from "lucide-react";
 import { adminDelete, adminGet, adminPatch, adminPost, adminPostForm, getCurrentAdminRole } from "../../lib/adminApi";
 import { roleLabel } from "../../lib/roleAccess";
 import { useRoleCatalog } from "../../lib/roleCatalog";
@@ -394,6 +394,33 @@ export default function AdminTraining() {
   );
 }
 
+function Step({ n, title, hint }: { n: number; title: string; hint?: string }) {
+return (
+  <div className="mb-2.5 flex items-start gap-2.5">
+    <span aria-hidden="true" className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">{n}</span>
+    <div>
+      <h3 className="text-sm font-bold" style={{ color: "var(--color-ink-900)" }}>{title}</h3>
+      {hint && <p className="text-xs text-ink-500">{hint}</p>}
+    </div>
+  </div>
+);
+}
+function Switch({ on, onChange, title, hint, tone = "default" }: { on: boolean; onChange: (v: boolean) => void; title: string; hint: string; tone?: "default" | "amber" }) {
+return (
+  <label className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ember-500 ${on ? (tone === "amber" ? "border-amber-300 bg-amber-50" : "border-navy-800/40 bg-mist-50") : "border-mist-200 hover:bg-mist-50"}`}>
+    <input type="checkbox" className="peer sr-only" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    <span aria-hidden="true" className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-500" : "bg-mist-200"}`}>
+      <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+    </span>
+    <span className="min-w-0 text-sm">
+      <span className="block font-semibold text-ink-900">{title}</span>
+      <span className="block text-xs text-ink-500">{hint}</span>
+    </span>
+  </label>
+);
+}
+
+
 function MaterialModal({ material, categories, onClose, onSaved }: { material: Material | null; categories: Record<string, string>; onClose: () => void; onSaved: () => void }) {
   // Audience choices: every dashboard role except Admin (built-in and custom), plus Staff, which is always offered here.
   const { roles: roleCatalog } = useRoleCatalog();
@@ -453,67 +480,144 @@ function MaterialModal({ material, categories, onClose, onSaved }: { material: M
     }
   }
 
+  const [dragging, setDragging] = useState(false);
+  const ALLOWED = /\.(pdf|docx|pptx|xlsx|png|jpe?g|mp4|webm)$/i;
+  const showFilePicker = (isNew && mode === "file") || hasFile;
+  const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-500";
+  const heading = { color: "var(--color-ink-900)" } as const;
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4" onClick={onClose}>
-      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} className="my-6 w-full max-w-lg space-y-3 rounded-2xl bg-surface p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold" style={{ color: "var(--color-ink-900)" }}>{isNew ? "Add training material" : "Edit material"}</h2>
-          <button type="button" onClick={onClose} aria-label="Close"><X size={16} /></button>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 sm:p-4" onClick={onClose}>
+      <style>{`@keyframes tm-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } } .tm-pop { animation: tm-pop .22s ease-out both; }`}</style>
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="tm-title" className="tm-pop flex max-h-[calc(100vh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-surface shadow-xl">
+        <div className="flex items-center justify-between gap-3 border-b border-mist-200 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-800 text-white"><BookOpen size={18} /></span>
+            <div>
+              <h2 id="tm-title" className="text-base font-bold" style={heading}>{isNew ? "Add training material" : "Edit material"}</h2>
+              <p className="text-xs text-ink-500">{isNew ? "Four quick steps. Only the title and the file or link are required." : "Change what you need, then save."}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-ink-700 hover:bg-mist-100 ${focusRing}`}><X size={16} /></button>
         </div>
-        <input className={inputCls} placeholder="Title (e.g. Staff handbook, Exit clearance procedure)" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} autoFocus />
-        <textarea className={inputCls} placeholder="What is it, and who should read it? (optional)" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
-        <select className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>
-          {Object.entries(categories).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
 
-        {isNew && (
-          <div className="flex gap-2 text-sm">
-            {(["file", "link"] as const).map((m) => (
-              <button type="button" key={m} onClick={() => setMode(m)} className={`rounded-full px-3 py-1 font-medium ${mode === m ? "text-white" : "border border-mist-200 text-ink-700"}`} style={mode === m ? { backgroundColor: "var(--color-navy-950)" } : undefined}>
-                {m === "file" ? "Upload a file or video" : "Paste a link"}
-              </button>
-            ))}
-          </div>
-        )}
-        {(isNew && mode === "file") || hasFile ? (
-          <div>
-            <input type="file" accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.mp4,.webm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm text-ink-700" />
-            <p className="mt-1 text-xs text-ink-500">
-              {hasFile ? `Current file: ${material?.file_name}. Choosing a new one replaces it and asks everyone to acknowledge again. ` : ""}
-              PDF, Word, PowerPoint, Excel, PNG, JPG (up to 25 MB), MP4 or WebM video (up to 80 MB). For bigger videos, paste a YouTube, Vimeo or Drive link.
-            </p>
-          </div>
-        ) : (
-          <input className={inputCls} type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
-        )}
-
-        <div>
-          <p className="mb-1 text-xs font-semibold text-ink-500">Who is it for? (leave all unticked for everyone)</p>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {audienceRoles.map((r) => (
-              <label key={r.value} className="flex items-center gap-1.5 text-sm text-ink-700">
-                <input type="checkbox" checked={roles.includes(r.value)} onChange={() => toggleRole(r.value)} /> {r.label}
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          <section aria-label="About this material">
+            <Step n={1} title="What is it?" />
+            <div className="space-y-2.5 pl-8">
+              <label className="block text-xs font-semibold text-ink-700">Title <span className="text-red-600" aria-hidden="true">*</span>
+                <input className={`${inputCls} mt-1 font-normal ${focusRing}`} placeholder="e.g. Staff handbook, Exit clearance procedure" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} autoFocus />
               </label>
-            ))}
-          </div>
+              <label className="block text-xs font-semibold text-ink-700">Description <span className="font-normal text-ink-500">(optional)</span>
+                <textarea className={`${inputCls} mt-1 font-normal ${focusRing}`} placeholder="What is it, and who should read it?" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={5000} />
+              </label>
+              <label className="block text-xs font-semibold text-ink-700">Category
+                <select className={`${inputCls} mt-1 font-normal ${focusRing}`} value={category} onChange={(e) => setCategory(e.target.value)}>
+                  {Object.entries(categories).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <section aria-label="The file or link">
+            <Step n={2} title={isNew ? "Add the file or link" : hasFile ? "The file" : "The link"} />
+            <div className="space-y-2.5 pl-8">
+              {isNew && (
+                <div role="group" aria-label="File or link" className="inline-flex rounded-full border border-mist-200 bg-mist-50 p-0.5 text-sm">
+                  {(["file", "link"] as const).map((m) => (
+                    <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`cursor-pointer rounded-full px-3.5 py-1.5 font-medium transition ${focusRing} ${mode === m ? "bg-navy-800 text-white shadow-sm" : "text-ink-700 hover:bg-mist-100"}`}>
+                      {m === "file" ? "Upload a file or video" : "Paste a link"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {showFilePicker ? (
+                <div>
+                  <label
+                    onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragging(false);
+                      const f = e.dataTransfer.files?.[0];
+                      if (!f) return;
+                      if (!ALLOWED.test(f.name)) { setErr("That file type isn't supported. Use PDF, Word, PowerPoint, Excel, PNG, JPG, MP4 or WebM."); return; }
+                      setErr(null);
+                      setFile(f);
+                    }}
+                    className={`relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-6 text-center transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ember-500 ${dragging ? "border-ember-500 bg-ember-100/40" : file ? "border-emerald-300 bg-emerald-50/60" : "border-mist-200 bg-mist-50 hover:bg-mist-100"}`}
+                  >
+                    <input type="file" accept=".pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.mp4,.webm" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="sr-only" />
+                    {file ? (
+                      <>
+                        <CheckCircle2 size={22} className="text-emerald-600" aria-hidden="true" />
+                        <span className="text-sm font-semibold text-ink-900 [overflow-wrap:anywhere]">{file.name}</span>
+                        <span className="text-xs text-ink-500">{fmtSize(file.size)} · click to choose a different one</span>
+                      </>
+                    ) : (
+                      <>
+                        <UploadCloud size={24} className="text-ink-500" aria-hidden="true" />
+                        <span className="text-sm font-semibold text-ink-900">Drag a file here, or click to choose</span>
+                        <span className="text-xs text-ink-500">PDF, Word, PowerPoint, Excel, PNG, JPG (up to 25 MB), MP4 or WebM video (up to 80 MB)</span>
+                      </>
+                    )}
+                  </label>
+                  {hasFile && <p className="mt-2 rounded-lg bg-mist-50 px-3 py-2 text-xs text-ink-700">Current file: <strong>{material?.file_name}</strong>. Choosing a new one replaces it and asks everyone to acknowledge again.</p>}
+                  <p className="mt-2 text-xs text-ink-500">For bigger videos, paste a YouTube, Vimeo or Drive link instead.</p>
+                </div>
+              ) : (
+                <label className="block text-xs font-semibold text-ink-700">Link
+                  <span className="relative mt-1 block">
+                    <Link2 size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+                    <input className={`${inputCls} pl-9 font-normal ${focusRing}`} type="url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
+                  </span>
+                </label>
+              )}
+            </div>
+          </section>
+
+          <section aria-label="Who it is for">
+            <Step n={3} title="Who is it for?" hint="Pick the roles that should see it, or leave all unselected for everyone." />
+            <div className="space-y-2.5 pl-8">
+              <div className="flex items-center justify-between gap-2">
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${roles.length === 0 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-mist-200 bg-mist-50 text-ink-700"}`}>
+                  <Users size={12} aria-hidden="true" /> {roles.length === 0 ? "Everyone" : `${roles.length} ${roles.length === 1 ? "role" : "roles"} selected`}
+                </span>
+                {roles.length > 0 && <button type="button" onClick={() => setRoles([])} className={`cursor-pointer rounded-full px-2 py-1 text-xs font-semibold text-ink-700 underline hover:bg-mist-100 ${focusRing}`}>Clear (show to everyone)</button>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {audienceRoles.map((r) => {
+                  const on = roles.includes(r.value);
+                  return (
+                    <label key={r.value} className={`relative inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ember-500 ${on ? "border-navy-800 bg-navy-800 font-semibold text-white" : "border-mist-200 bg-surface text-ink-700 hover:bg-mist-50"}`}>
+                      <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleRole(r.value)} />
+                      {on && <CheckCircle2 size={13} aria-hidden="true" />} {r.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          <section aria-label="Options">
+            <Step n={4} title="Options" />
+            <div className="space-y-2 pl-8">
+              <Switch on={requiresAck} onChange={setRequiresAck} title="People must confirm they have read it" hint="They tick “I have read and understood”. Use it for rules, regulations and exit procedures." />
+              <Switch on={published} onChange={setPublished} title="Published" hint="Visible to the people selected above, and they are notified. Turn off to keep it as a draft." />
+              {!isNew && requiresAck && <Switch tone="amber" on={newVersion} onChange={setNewVersion} title="It changed: ask everyone to acknowledge again" hint="Everyone who already confirmed will be asked once more." />}
+            </div>
+          </section>
+          {err && <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"><AlertCircle size={16} className="mt-px shrink-0" aria-hidden="true" />{err}</p>}
         </div>
-        <label className="flex items-center gap-2 text-sm text-ink-700">
-          <input type="checkbox" checked={requiresAck} onChange={(e) => setRequiresAck(e.target.checked)} /> People must confirm “I have read and understood” (rules, regulations, exit procedures…)
-        </label>
-        <label className="flex items-center gap-2 text-sm text-ink-700">
-          <input type="checkbox" checked={published} onChange={(e) => setPublished(e.target.checked)} /> Published (visible to the people above and notified)
-        </label>
-        {!isNew && requiresAck && (
-          <label className="flex items-center gap-2 text-sm text-ink-700">
-            <input type="checkbox" checked={newVersion} onChange={(e) => setNewVersion(e.target.checked)} /> It changed: ask everyone to acknowledge again
-          </label>
-        )}
-        {err && <p className="text-sm text-red-600">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-xl border border-mist-200 px-4 py-2 text-sm text-ink-700">Cancel</button>
-          <button disabled={saving || !title.trim()} className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}>
-            {saving && <Loader2 size={14} className="animate-spin" />} {isNew ? "Add" : "Save"}
-          </button>
+
+        <div className="flex items-center justify-between gap-2 border-t border-mist-200 bg-surface px-5 py-3">
+          <p className="hidden text-xs text-ink-500 sm:block">{published ? "Will be visible and people are notified." : "Will be saved as a draft."}</p>
+          <div className="ml-auto flex gap-2">
+            <button type="button" onClick={onClose} className={`cursor-pointer rounded-xl border border-mist-200 px-4 py-2 text-sm text-ink-700 hover:bg-mist-50 ${focusRing}`}>Cancel</button>
+            <button disabled={saving || !title.trim()} className={`flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`} style={{ backgroundColor: "var(--color-ember-600, #EA580C)" }}>
+              {saving && <Loader2 size={14} className="animate-spin" />} {isNew ? "Add" : "Save"}
+            </button>
+          </div>
         </div>
       </form>
     </div>

@@ -208,6 +208,10 @@ export default function AdminPerformanceSettings() {
             <input type="checkbox" checked={cfg.show_peer_rankings} onChange={(e) => setCfg({ ...cfg, show_peer_rankings: e.target.checked })} />
             Let staff see how they rank against peers (their rank, and a leaderboard)
           </label>
+          <label className="flex items-center gap-2 text-xs text-ink-500 sm:col-span-2">
+            <input type="checkbox" checked={cfg.standing_effects !== false} onChange={(e) => setCfg({ ...cfg, standing_effects: e.target.checked })} />
+            Show staff the animated standing visuals on My Performance (red warning glow and caution sign, celebration). Staff cannot switch them off themselves.
+          </label>
           {cfg.show_peer_rankings && (
             <fieldset className="sm:col-span-2 lg:col-span-3">
               <legend className="text-xs text-ink-500">Job roles that can see the leaderboard (tick none to allow every job role)</legend>
