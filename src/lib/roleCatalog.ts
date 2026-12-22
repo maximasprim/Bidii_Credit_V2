@@ -9,7 +9,7 @@ export type RoleCatalogItem = {
   is_custom: boolean;
   description?: string | null;
   /** Custom roles only: what the role may see on the Loan Applications page (read-only). */
-  loan_view?: "none" | "own_branch" | "all" | null;
+  loan_view?: "none" | "own" | "own_branch" | "all" | null;
 };
 
 // What the dropdowns show before (or if) the live list can't be fetched: exactly the built-in roles, as they always were.

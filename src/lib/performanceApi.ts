@@ -102,6 +102,7 @@ export type MyPerformance = {
   rating_bands: RatingBand[];
   team_size: number;
   sees_everyone: boolean;
+  sees_cascade?: boolean;
   read_only: boolean;
   /** Set by HR / admin; staff cannot switch the visuals off themselves. */
   standing_effects?: boolean;

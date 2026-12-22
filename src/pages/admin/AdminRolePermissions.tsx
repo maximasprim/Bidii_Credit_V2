@@ -253,6 +253,7 @@ export default function AdminRolePermissions() {
 
 const LOAN_VIEW_OPTIONS: { value: LoanView; label: string; hint: string }[] = [
   { value: "none", label: "No loan applications", hint: "The Loan Applications page stays empty for this role." },
+  { value: "own", label: "Only applications assigned to them", hint: "Each person sees just the applications assigned to their own login. Read-only unless \"Work on loan applications\" is ticked below." },
   { value: "own_branch", label: "Their own branch's applications", hint: "Needs a branch set on each person's login. Read-only unless \"Work on loan applications\" is ticked below." },
   { value: "all", label: "All applications", hint: "Read-only unless \"Work on loan applications\" is ticked below." },
 ];

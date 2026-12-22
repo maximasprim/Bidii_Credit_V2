@@ -11,7 +11,7 @@ export function getMyPermissions() {
   return adminGet<MyPermissions>("/api/admin/role-permissions/mine");
 }
 
-export type LoanView = "none" | "own_branch" | "all";
+export type LoanView = "none" | "own" | "own_branch" | "all";
 
 export type RolePermissionItem = {
   role: string;
