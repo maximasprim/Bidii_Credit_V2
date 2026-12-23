@@ -116,7 +116,7 @@ export default function AdvisorWidget() {
 
   if (!enabled) return null;
 
-  const title = view === "history" ? "Past chats" : view === "notes" ? "What I remember" : "Bidii Staff Advisor";
+  const title = view === "history" ? "Past chats" : view === "notes" ? "What I remember" : "Bidii Advisor";
 
   return (
     <>
@@ -131,10 +131,10 @@ export default function AdvisorWidget() {
 
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-label="Open the Bidii Advisor"
-          className="av-fab fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition-transform hover:scale-105"
+          className="av-fab fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105"
           style={{ background: "linear-gradient(135deg,var(--color-navy-800),var(--color-navy-700))" }}>
-          <Sparkles size={24} />
-          <span className="absolute right-1 top-1 h-3 w-3 rounded-full border-2 border-white" style={{ background: "var(--color-ember-500)" }} />
+          <Sparkles size={19} />
+          <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-white" style={{ background: "var(--color-ember-500)" }} />
         </button>
       )}
 
