@@ -116,25 +116,33 @@ export default function AdvisorWidget() {
 
   if (!enabled) return null;
 
-  const title = view === "history" ? "Past chats" : view === "notes" ? "What I remember" : "Bidii Advisor";
+  const title = view === "history" ? "Past chats" : view === "notes" ? "What I remember" : "Bidii Staff Advisor";
 
   return (
     <>
       <style>{`
         @keyframes av-pop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
         @keyframes av-dot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
-        @keyframes av-pulse{0%{box-shadow:0 0 0 0 rgba(255,122,41,.45)}100%{box-shadow:0 0 0 14px rgba(255,122,41,0)}}
-        .av-panel{animation:av-pop .22s ease both}.av-fab{animation:av-pulse 2.4s ease-out 3}
-        .av-dot{animation:av-dot 1.2s infinite}
-        @media (prefers-reduced-motion:reduce){.av-panel,.av-fab,.av-dot{animation:none}}
+        @keyframes av-ring{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.8);opacity:0}}
+        @keyframes av-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+        @keyframes av-shine{0%{transform:translateX(-130%) skewX(-20deg)}60%,100%{transform:translateX(230%) skewX(-20deg)}}
+        @keyframes av-blink{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+        .av-panel{animation:av-pop .22s ease both}.av-dot{animation:av-dot 1.2s infinite}
+        .av-fab{animation:av-bob 3.2s ease-in-out infinite}
+        .av-ring{animation:av-ring 2.2s ease-out infinite}.av-ring2{animation-delay:1.1s}
+        .av-shine{animation:av-shine 4.5s ease-in-out 1s infinite}.av-badge{animation:av-blink 1.6s ease-in-out infinite}
+        @media (prefers-reduced-motion:reduce){.av-panel,.av-fab,.av-dot,.av-ring,.av-shine,.av-badge{animation:none}}
       `}</style>
 
       {!open && (
         <button type="button" onClick={() => setOpen(true)} aria-label="Open the Bidii Advisor"
           className="av-fab fixed bottom-4 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full text-white shadow-lg transition-transform hover:scale-105"
           style={{ background: "linear-gradient(135deg,var(--color-navy-800),var(--color-navy-700))" }}>
-          <Sparkles size={19} />
-          <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-white" style={{ background: "var(--color-ember-500)" }} />
+          <span aria-hidden="true" className="av-ring pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 2px var(--color-navy-700)" }} />
+          <span aria-hidden="true" className="av-ring av-ring2 pointer-events-none absolute inset-0 rounded-full" style={{ boxShadow: "0 0 0 2px var(--color-ember-500)" }} />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"><span className="av-shine absolute inset-y-0 left-0 w-1/3" style={{ background: "linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent)" }} /></span>
+          <Sparkles size={19} className="relative" />
+          <span className="av-badge absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-white" style={{ background: "var(--color-ember-500)" }} />
         </button>
       )}
 
