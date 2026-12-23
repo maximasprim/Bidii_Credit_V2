@@ -35,6 +35,7 @@ import { usePerformanceCapabilities } from "../../lib/usePerformanceCapabilities
 import NotificationBell from "./NotificationBell";
 import { AdminPageLoader, AdminScreenLoader } from "./AdminLoader";
 import PerformanceTabs from "./performance/PerformanceTabs";
+import AdvisorWidget from "./advisor/AdvisorWidget";
 import logo from "../../../public/Bidii-logo.png";
 
 const tabs = [
@@ -312,6 +313,7 @@ export default function AdminLayout() {
           </div>
         </main>
       </div>
+      <AdvisorWidget />
     </div>
   );
 }

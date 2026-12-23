@@ -1259,3 +1259,19 @@ export const linkUnitToBranch = (id: string, branch_id: string | null, use_branc
   adminPost<{ removed_duplicate: string | null; name: string }>(`${BASE}/org-setup/units/${id}/link-branch`, { branch_id, use_branch_name, confirm: true });
 export const removeEmptyUnit = (id: string) => adminDelete<{ message: string }>(`${BASE}/org-setup/units/${id}`);
 export const closeUnit = (id: string, move_people_to: string | null) => adminPost<{ people_moved: number }>(`${BASE}/org-setup/units/${id}/close`, { move_people_to, confirm: true });
+
+/** "My colleagues": names and job titles only. The server sends no scores, targets or contact details. */
+export type ColleaguePerson = { name: string; job_title: string; relation: "manager" | "reports_to_me" | "peer" | "unit_manager" | "colleague" };
+export type MyColleagues = {
+  has_profile: boolean;
+  me_name: string | null;
+  me_job_title: string | null;
+  unit_name: string | null;
+  unit_kind: string | null;
+  region_name: string | null;
+  reporting_line: ColleaguePerson[];
+  my_team: ColleaguePerson[];
+  my_unit: ColleaguePerson[];
+  unit_truncated: boolean;
+};
+export const getMyColleagues = () => adminGet<MyColleagues>(`${BASE}/colleagues`);

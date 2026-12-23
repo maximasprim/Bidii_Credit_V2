@@ -32,6 +32,7 @@ import ReminderPrefs from "../../components/admin/performance/ReminderPrefs";
 import AccessLog from "../../components/admin/performance/AccessLog";
 import MyProjectionSection from "../../components/admin/performance/MyProjectionSection";
 import Leaderboard from "../../components/admin/performance/Leaderboard";
+import MyColleaguesCard from "../../components/admin/performance/MyColleaguesCard";
 import StandingAmbience from "../../components/admin/performance/StandingAmbience";
 
 type Boot = {
@@ -397,6 +398,7 @@ function MyPerformancePage({ boot }: { boot: Boot }) {
       {p && <Rise i={n++}><NoticeBanner initial={boot.notice} /></Rise>}
       {p && <Rise i={n++}><MyScoreSection initial={boot.report} external={external} /></Rise>}
       {p && <Rise i={n++}><Leaderboard period={period} /></Rise>}
+      {p && <Rise i={n++}><MyColleaguesCard /></Rise>}
       {p && <Rise i={n++}><MyProjectionSection initial={boot.projection} /></Rise>}
       {p && <Rise i={n++}><AccessLog profileId={p.id} initial={boot.access} /></Rise>}
       <Rise i={n}><ReminderPrefs initial={boot.prefs} /></Rise>

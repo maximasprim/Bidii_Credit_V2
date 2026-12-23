@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect } from "react";
 import Navbar from "./components/layout/Navbar";
 import Footer from "./components/layout/Footer";
 import StickyApplyCTA from "./components/layout/StickyApplyCTA";
+import PublicAdvisor from "./components/ui/PublicAdvisor";
 import Home from "./pages/Home";
 import { AdminAuthProvider } from "./lib/AdminAuthContext";
 import { useAdminManifest } from "./lib/adminPwa";
@@ -133,6 +134,7 @@ function Shell() {
         </main>
         <Footer />
         <StickyApplyCTA />
+        <PublicAdvisor />
         <IntentPrompt />
         <LeadCaptureModal />
       </div>
