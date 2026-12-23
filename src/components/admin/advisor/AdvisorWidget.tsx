@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Brain, History, Loader2, MessageSquarePlus, Send, Sparkles, Trash2, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ArrowRight, ArrowLeft, Brain, History, Loader2, MessageSquarePlus, Send, Sparkles, Trash2, X } from "lucide-react";
 import {
   advisorChat, advisorChats, advisorDeleteChat, advisorForget, advisorForgetAll, advisorNotes, advisorSend, advisorStatus,
-  type AdvisorChatSummary, type AdvisorMessage, type AdvisorNote,
+  type AdvisorChatSummary, type AdvisorLink, type AdvisorMessage, type AdvisorNote,
 } from "../../../lib/advisorApi";
 
 const ink = { color: "var(--color-ink-900)" } as const;
@@ -57,6 +58,7 @@ export default function AdvisorWidget() {
   const [chats, setChats] = useState<AdvisorChatSummary[]>([]);
   const [notes, setNotes] = useState<AdvisorNote[]>([]);
   const [loadingList, setLoadingList] = useState(false);
+  const navigate = useNavigate();
   const endRef = useRef<HTMLDivElement>(null);
   const lastSent = useRef("");
 
@@ -67,6 +69,12 @@ export default function AdvisorWidget() {
   }, []);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, busy, open, view]);
+
+  // Phones show the panel full-screen, so it closes when the person is taken to a page; on larger screens it stays beside the page.
+  const goTo = useCallback((to: string) => {
+    navigate(to);
+    if (window.innerWidth < 640) setOpen(false);
+  }, [navigate]);
 
   const send = useCallback(async (value: string) => {
     const q = value.trim();
@@ -79,13 +87,14 @@ export default function AdvisorWidget() {
     try {
       const r = await advisorSend(q, convId);
       setConvId(r.conversation_id);
-      setMessages((m) => [...m, { id: `a${Date.now()}`, role: "assistant", content: r.reply, created_at: null }]);
+      setMessages((m) => [...m, { id: `a${Date.now()}`, role: "assistant", content: r.reply, links: r.links, created_at: null }]);
+      if (r.go && r.links.length === 1) goTo(r.links[0].to);
     } catch (e) {
       setError(msg(e));
     } finally {
       setBusy(false);
     }
-  }, [busy, convId]);
+  }, [busy, convId, goTo]);
 
   const newChat = () => { setMessages([]); setConvId(null); setError(null); setView("chat"); };
 
@@ -187,6 +196,16 @@ export default function AdvisorWidget() {
                     <div className={`max-w-[88%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${m.role === "user" ? "text-white" : "border border-mist-200 bg-mist-50"}`}
                       style={m.role === "user" ? { background: "var(--color-navy-800)" } : ink}>
                       {m.role === "user" ? m.content : <Rich text={m.content} />}
+                      {m.role === "assistant" && m.links && m.links.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {m.links.map((l: AdvisorLink) => (
+                            <button key={l.to} type="button" onClick={() => goTo(l.to)}
+                              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-white" style={{ background: "var(--color-navy-800)" }}>
+                              {l.label}<ArrowRight size={12} />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
